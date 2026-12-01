@@ -1,3 +1,11 @@
+## 4.0.7 - Public crowd-control callout fix
+
+### Fixed
+- Queue public /say callouts for Sap, Polymorph, and Banish until the next keyboard input instead of sending directly from the aura event, addressing protected chat errors in Forever.
+- Recheck the active crowd-control aura before sending; discard expired or unconfirmed callouts and prevent duplicate announcements for the same active control.
+- Preserve public announcements for nearby friendly players without requiring them to install KillOnSight, while retaining instance restrictions and normal keyboard input propagation.
+- Use event-driven aura detection without adding background polling.
+
 ## 4.0.6 - Sharing and update awareness
 
 ### Added

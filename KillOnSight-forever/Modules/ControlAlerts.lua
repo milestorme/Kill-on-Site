@@ -14,6 +14,34 @@ local CONTROL_AURAS = {
 local instanceDisabled = false
 local activeControls = {}
 local scanPending = false
+local scanGeneration = 0
+local pendingAnnouncements = {}
+
+-- An independent, non-mouse keyboard listener. Never change keyboard
+-- propagation during combat; configure it before accepting any input.
+local inputFrame = CreateFrame("Frame", nil, UIParent)
+inputFrame:Hide()
+inputFrame:SetSize(1, 1)
+inputFrame:SetFrameStrata("DIALOG")
+local inputReady = false
+
+local function UpdateInputFrame()
+  if inputReady and not instanceDisabled and next(pendingAnnouncements) then
+    inputFrame:Show()
+  else
+    inputFrame:Hide()
+  end
+end
+
+local function PrepareInput()
+  if inputReady then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  if not inputFrame.EnableKeyboard or not inputFrame.SetPropagateKeyboardInput then return end
+  inputFrame:EnableKeyboard(true)
+  inputFrame:SetPropagateKeyboardInput(true)
+  inputReady = true
+  UpdateInputFrame()
+end
 
 local function IsSecret(value)
   if type(issecretvalue) == "function" and issecretvalue(value) then return true end
@@ -35,7 +63,7 @@ local function ReadAuraState(spellID)
   local secrets = C_Secrets
   if secrets and type(secrets.ShouldSpellAuraBeSecret) == "function" then
     local ok, hidden = pcall(secrets.ShouldSpellAuraBeSecret, spellID)
-    if not ok or hidden == true then return nil end
+    if not ok or IsSecret(hidden) or hidden == true then return nil end
   end
 
   local auraAPI = C_UnitAuras
@@ -67,29 +95,77 @@ local function ScanControlAuras()
     if uncertainGroups[group] then nextControls[group] = true end
   end
 
+  -- Aura events only queue messages; never call protected chat APIs here.
+  -- Drop pending callouts as soon as a control is known to have ended.
+  for group in pairs(pendingAnnouncements) do
+    if not nextControls[group] then pendingAnnouncements[group] = nil end
+  end
   for group, message in pairs(announcements) do
-    if not activeControls[group] and type(SendChatMessage) == "function" then
-      SendChatMessage(message, "SAY")
-    end
+    pendingAnnouncements[group] = message
   end
   activeControls = nextControls
+  UpdateInputFrame()
 end
 
 local function ScheduleScan()
   if scanPending then return end
   scanPending = true
   if C_Timer and C_Timer.After then
-    C_Timer.After(0.05, ScanControlAuras)
+    local generation = scanGeneration
+    C_Timer.After(0.05, function()
+      if generation == scanGeneration then ScanControlAuras() end
+    end)
   else
     ScanControlAuras()
   end
 end
 
+-- Send at most one callout per genuine key event. Recheck the aura at
+-- the moment of input, including during the 50 ms coalescing window.
+-- Unknown/secret aura states are not sufficient to send public chat.
+inputFrame:SetScript("OnKeyDown", function()
+  if instanceDisabled or IsDisabledInstance() then
+    pendingAnnouncements = {}
+    UpdateInputFrame()
+    return
+  end
+  local messageToSend
+  for group, message in pairs(pendingAnnouncements) do
+    local confirmed = false
+    for _, entry in ipairs(CONTROL_AURAS) do
+      if entry[2] == group and ReadAuraState(entry[1]) == true then
+        confirmed = true
+        break
+      end
+    end
+    if not confirmed then
+      pendingAnnouncements[group] = nil
+    elseif not messageToSend then
+      messageToSend = message
+      pendingAnnouncements[group] = nil
+    end
+  end
+  UpdateInputFrame()
+  if not messageToSend then return end
+  -- Use the current chat API directly rather than its deprecated wrapper.
+  -- No timer, retry, synthetic input, or automatic send outside this handler.
+  local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+  if type(send) == "function" then send(messageToSend, "SAY") end
+end)
+
 frame:SetScript("OnEvent", function(_, event, unit)
+  if event == "PLAYER_REGEN_ENABLED" then
+    PrepareInput()
+    return
+  end
   if event == "PLAYER_ENTERING_WORLD" then
     instanceDisabled = IsDisabledInstance()
     activeControls = {}
+    pendingAnnouncements = {}
     scanPending = false
+    scanGeneration = scanGeneration + 1
+    PrepareInput()
+    UpdateInputFrame()
     return
   end
 
@@ -101,3 +177,5 @@ end)
 instanceDisabled = IsDisabledInstance()
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("UNIT_AURA")
+frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+PrepareInput()
