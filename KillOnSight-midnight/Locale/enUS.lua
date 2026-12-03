@@ -1,14 +1,12 @@
 -- Locale/enUS.lua
 local ADDON_NAME = ...
 KillOnSight_L_data = KillOnSight_L_data or {}
-KillOnSight_L_used = KillOnSight_L_used or {}
 KillOnSight_L = KillOnSight_L or {}
 
 if not KillOnSight_L.__kos_proxy then
   KillOnSight_L.__kos_proxy = true
   setmetatable(KillOnSight_L, {
     __index = function(_, k)
-      KillOnSight_L_used[k] = true
       local v = KillOnSight_L_data[k]
       if v == nil then
         return k -- fallback so missing keys are obvious
@@ -26,7 +24,8 @@ L.ACTIVITY = "%s nearby: %s (%s)%s"
 L.ADDED_GUILD = "Added guild to %s: %s"
 L.ADDED_PLAYER = "Added player to %s: %s"
 L.ADDON_PREFIX = "KILLONSIGHT"
-L.CMD_HELP = "Commands: /kos help | show | add [name] | remove <name> | addguild <guild> | removeguild <guild> | list | sync | statsprune"
+L.CMD_HELP = "Commands: /kos help | show | add [name] | remove <name> | addguild <guild> | removeguild <guild> | list | statsprune"
+L.CMD_VERSION = '/kos version - Show the installed addon version.'
 L.GUILD_KOS = "Guild-KoS"
 L.HIDDEN = "Hidden"
 L.KOS = "KoS"
@@ -36,11 +35,6 @@ L.REMOVED_PLAYER = "Removed player: %s"
 L.SEEN = "%s spotted nearby: %s%s"
 L.SEEN_GUILD = "%s guild spotted nearby: %s (%s)%s"
 L.SEEN_HIDDEN = "Hidden detected: %s"
-L.SYNC_COOLDOWN = "Sync is on cooldown: %ds remaining."
-L.SYNC_DISABLED = "Sync requires being in a guild."
-L.SYNC_DONE = "Sync complete."
-L.SYNC_RECEIVED = "Received sync data from %s."
-L.SYNC_SENT = "Sync request sent."
 L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "Add Guild"
 L.UI_ADD_KOS = "Add KoS"
@@ -48,20 +42,36 @@ L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "Attacked"
 L.UI_CLEAR = "Clear"
 L.UI_CLOSE = "Close"
-L.UI_COPY_NAME = "Copy Name"
-L.UI_COPY_NAME_TITLE = "Copy Name"
-L.UI_COPY_NAME_HINT = "Press Ctrl+C to copy"
+L.UI_WHATS_NEW_TITLE = "What's New in KillOnSight %s"
+L.UI_SHARE = "Share"
+L.UI_SHARE_DIALOG_TITLE = "Share selected entry"
+L.UI_SHARE_COPY_HINT = "Press Ctrl+C to copy this message, then paste it into chat and press Enter."
+L.UI_SHARE_IMPORT = "Import"
+L.UI_SHARE_CANCEL = "Cancel"
+L.UI_SHARE_IMPORT_KOS_TITLE = "Import KoS target?"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "Import Guild KoS?"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "Import Honor entry?"
+L.UI_SHARE_REVIEW_KOS = "Review this name. Import adds it to your KoS list."
+L.UI_SHARE_REVIEW_GUILD = "Review this guild. Import adds it to your Guild KoS list."
+L.UI_SHARE_REVIEW_HONOR = "Review this name. Import adds it to your Honor list."
+L.UI_SHARE_SELECT_ONE = "Select one entry to share."
+L.UI_SHARE_IMPORTED = "%d new entries imported."
+L.UI_SHARE_TARGET_LABEL = "KoS Target Share"
+L.UI_SHARE_GUILD_LABEL = "KoS Guild Share"
+L.UI_SHARE_HONOR_LABEL = "Honor Share"
 L.UI_FLASH = "Flash"
 L.UI_GUILD = "Guild"
 L.UI_FACTION = "Faction"
 L.UI_INSTANCES = "Notify in instances"
 L.UI_ALERTS = "KoS / Guild"
+L.UI_TARGETED_ALERTS_HEADING = "Target Alerts"
 L.UI_NEARBY_HEADING = "Nearby"
 L.UI_LAST_SEEN = "Last seen"
 L.UI_CLASS = "Class"
 L.UI_NAME = "Name"
 L.UI_NEARBY_ALPHA = "Nearby transparency"
 L.UI_NEARBY_AUTOHIDE = "Auto-hide when empty"
+L.UI_NEARBY_LAST_NAMES = "Show last names in Nearby"
 L.UI_DISABLE_GOBLIN_TOWNS = "Disable alerts in Booty Bay / Gadgetzan"
 L.SUBZONE_BOOTY_BAY = "Booty Bay"
 L.SUBZONE_GADGETZAN = "Gadgetzan"
@@ -81,6 +91,7 @@ L.UI_OPTIONS = "Options"
 L.UI_OPTIONS_TITLE = "Options"
 L.UI_REMOVE = "Remove"
 L.UI_SOUND = "Sound"
+L.UI_ALERT_VOLUME = "Alert Volume"
 L.UI_STEALTH = "Stealth Detection"
 L.UI_STEALTH_ADD_NEARBY = "Add hidden to Nearby list"
 L.UI_STEALTH_BANNER = "Show center warning banner"
@@ -89,7 +100,6 @@ L.UI_STEALTH_ENABLE = "Enable stealth detection"
 L.UI_STEALTH_FADE = "Banner fade (seconds)"
 L.UI_STEALTH_HOLD = "Banner hold (seconds)"
 L.UI_STEALTH_SOUND = "Play stealth sound"
-L.UI_SYNC = "Sync Now"
 L.UI_TAB_ATTACKERS = "Attackers"
 L.UI_TAB_GUILDS = "Guilds"
 L.UI_TAB_PLAYERS = "Players"
@@ -110,6 +120,10 @@ L.UI_LIST_PLAYERS = "Players: %s"
 L.UI_LIST_GUILDS = "Guilds: %s"
 
 L.MSG_LOADED = "Loaded. Type /kos show"
+L.MSG_NEWER_VERSION = 'A newer KillOnSight version was detected: %s'
+L.MSG_CURRENT_VERSION = 'Your version: %s'
+L.MSG_UPDATE_HINT = 'Please update via your usual addon download source.'
+L.MSG_VERSION = 'KillOnSight version: %s'
 
 L.UI_NEARBY_HEADER = "Name / Level / Time"
 
@@ -186,3 +200,35 @@ L.UI_PROFILE_ERR_INVALID = "That name can't be used."
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "Enter a name for the new profile:"
+
+-- Nearby right-click announcements (v3.4.9)
+L.UI_ANNOUNCE = "Announce"
+L.UI_ANNOUNCE_SAY = "Say"
+L.UI_ANNOUNCE_PARTY = "Party"
+L.UI_ANNOUNCE_RAID = "Raid"
+L.UI_ANNOUNCE_GUILD = "Guild"
+L.UI_ANNOUNCE_LOCAL = "LocalDefense"
+
+
+-- Honor list and Stats actions (v3.5.1)
+L.UI_TAB_HONOR = "Honor"
+L.UI_ADD_HONOR = "Add to Honor List"
+L.UI_REMOVE_HONOR = "Remove from Honor List"
+L.UI_ADD_GUILD_KOS = "Add Guild to KoS"
+L.UI_HONOURED = "Honoured"
+L.UI_HON_TAG = "Hon"
+
+L.UI_TARGETED_ALERT = "Enemy targeting you"
+L.UI_TARGETED_WARNING = "ENEMY TARGETING YOU: %s"
+
+L.UI_REMOVE_GUILD_KOS = "Remove Guild from KoS"
+
+-- Enemy-targeting sound selector (English fallback where translation is pending).
+L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
+L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
+L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
+L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
+L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
+L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
+L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
+L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'

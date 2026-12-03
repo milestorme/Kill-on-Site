@@ -5,8 +5,8 @@ local L = KillOnSight_L
 KillOnSightDB = KillOnSightDB or {}
 
 
--- NOTE: SavedVariables are handled via KillOnSightDB.
--- Any legacy migration code was removed during cleanup because it was either a no-op or dead code.
+-- SavedVariables are handled via KillOnSightDB. Legacy realm and Forever-name
+-- migrations remain active and must preserve their source records.
 
 local DB = {}
 
@@ -35,10 +35,6 @@ end
 
 
 
--- Change log retention (for diff-based sync).
--- Keeping this bounded prevents SavedVariables bloat and slows downs over long play sessions.
-local CHANGELOG_KEEP = 800      -- how many recent changes to retain
-local CHANGELOG_PRUNE_EVERY = 25 -- prune every N local changes
 
 
 local function Now() return time() end
@@ -49,7 +45,10 @@ local function RealmKey()
 end
 
 local function CharKey()
-  local name = UnitName("player") or "Unknown"
+  local util = _G.KillOnSight_Util
+  local name = (util and util:UnitPlayerName("player")) or ((_G.KillOnSight_Util and _G.KillOnSight_Util:UnitPlayerName("player")) or (_G.KillOnSight_Util and _G.KillOnSight_Util:ReadPublic(UnitName,"player"))) or "Unknown"
+  if util and util:IsForeverNames() then return name end
+  if name:find("-", 1, true) then return name end
   local realm = GetRealmName() or "UnknownRealm"
   return name .. "-" .. realm
 end
@@ -57,6 +56,10 @@ end
 local DEFAULTS = {
   profile = {
     enableSound = true,
+    targetedAlert = true,
+    targetedAlertSound = true,
+    targetedSoundChoice = "high-threat",
+    alertVolume = 100,
     enableScreenFlash = true,
     throttleSeconds = 12,
     printToChat = true,
@@ -75,6 +78,8 @@ local DEFAULTS = {
     -- Spy-style sound when a non-KoS enemy is first added to the nearby list.
     -- (Separate from KoS alerts and separate from stealth-detection sounds.)
     nearbySound = true,
+    -- Show full WoW Forever First Last names in Nearby by default.
+    nearbyShowLastNames = true,
     -- Nearby window is always ultra-minimal (no toggle)
     nearbyMinimal = true,
     nearbyRowIcons = true,
@@ -101,7 +106,7 @@ stealthDetectAddToNearby = true,
   data = {
     revision = 0,          -- global revision
     statsRevision = 0,     -- enemy stats revision (for UI caching)
-    changeSeq = 0,         -- monotonically increasing change id
+    honorPlayers = {},     -- [lowerFullName] = honoured enemy
     players = {},          -- [lowerName] = entry
     guilds  = {},          -- [lowerGuild] = entry
     changes = {},          -- [seq] = { op="upsert"/"delete", kind="P"/"G", key, entry, rev }
@@ -156,32 +161,65 @@ local function _MergeInto(dst, src)
   end
 end
 
+local function _CopyEntry(entry)
+  if type(entry) ~= "table" then return entry end
+  local copy = {}
+  _MergeInto(copy, entry)
+  return copy
+end
+
+local function _MergeRealmEntry(dst, src, kind)
+  if type(src) ~= "table" then return dst end
+  if type(dst) ~= "table" then return _CopyEntry(src) end
+
+  local dstSeen = tonumber(dst.lastSeenAt) or 0
+  local srcSeen = tonumber(src.lastSeenAt) or 0
+  local winner, other = dst, src
+  if (kind == "players" or kind == "statsPlayers") and srcSeen > dstSeen then
+    winner, other = src, dst
+  end
+  winner = _CopyEntry(winner)
+
+  if kind == "statsPlayers" then
+    for _, field in ipairs({"seenCount", "wins", "loses"}) do
+      winner[field] = math.max(tonumber(dst[field]) or 0, tonumber(src[field]) or 0)
+    end
+    local first = tonumber(dst.firstSeenAt) or 0
+    local srcFirst = tonumber(src.firstSeenAt) or 0
+    if srcFirst > 0 and (first == 0 or srcFirst < first) then winner.firstSeenAt = srcFirst end
+    winner.lastSeenAt = math.max(dstSeen, srcSeen)
+  end
+
+  -- Retain metadata absent from the preferred entry without replacing its
+  -- current values. The original per-realm SavedVariables remain untouched.
+  for key, value in pairs(other) do
+    if winner[key] == nil or winner[key] == "" then
+      winner[key] = type(value) == "table" and _CopyEntry(value) or value
+    elseif type(winner[key]) == "table" and type(value) == "table" then
+      _MergeInto(winner[key], value)
+    end
+  end
+  return winner
+end
+
 local function _MergeData(dstData, srcData)
   if type(dstData) ~= "table" or type(srcData) ~= "table" then return end
 
+  dstData.honorPlayers = dstData.honorPlayers or {}
+  for k, entry in pairs(srcData.honorPlayers or {}) do
+    dstData.honorPlayers[k] = _MergeRealmEntry(dstData.honorPlayers[k], entry, "honorPlayers")
+  end
   dstData.players = dstData.players or {}
   if type(srcData.players) == "table" then
     for k, entry in pairs(srcData.players) do
-      if dstData.players[k] == nil then
-        dstData.players[k] = entry
-      else
-        local a = dstData.players[k]
-        local b = entry
-        local aSeen = tonumber(a.lastSeenAt or 0) or 0
-        local bSeen = tonumber(b.lastSeenAt or 0) or 0
-        if bSeen > aSeen then
-          dstData.players[k] = b
-        end
-      end
+      dstData.players[k] = _MergeRealmEntry(dstData.players[k], entry, "players")
     end
   end
 
   dstData.guilds = dstData.guilds or {}
   if type(srcData.guilds) == "table" then
     for k, entry in pairs(srcData.guilds) do
-      if dstData.guilds[k] == nil then
-        dstData.guilds[k] = entry
-      end
+      dstData.guilds[k] = _MergeRealmEntry(dstData.guilds[k], entry, "guilds")
     end
   end
 
@@ -189,17 +227,7 @@ local function _MergeData(dstData, srcData)
   dstData.statsPlayers = dstData.statsPlayers or {}
   if type(srcData.statsPlayers) == "table" then
     for k, entry in pairs(srcData.statsPlayers) do
-      if dstData.statsPlayers[k] == nil then
-        dstData.statsPlayers[k] = entry
-      else
-        local a = dstData.statsPlayers[k]
-        local b = entry
-        local aSeen = tonumber(a.lastSeenAt or 0) or 0
-        local bSeen = tonumber(b.lastSeenAt or 0) or 0
-        if bSeen > aSeen then
-          dstData.statsPlayers[k] = b
-        end
-      end
+      dstData.statsPlayers[k] = _MergeRealmEntry(dstData.statsPlayers[k], entry, "statsPlayers")
     end
   end
 
@@ -225,32 +253,204 @@ function DB:GetStatsRevision()
   return tonumber(d.statsRevision or 0) or 0
 end
 
+-- One-time, non-destructive migration for WoW Forever two-part identities.
+-- Keep an in-SavedVariables snapshot for recovery; never guess missing surnames.
+local NAME_SCHEMA_VERSION = 2
+local function _NameIdentity(name)
+  local identity = _G.KillOnSight_Identity
+  if identity and identity.MigrationIdentity then return identity:MigrationIdentity(name) end
+  if type(name) ~= "string" then return nil end
+  local util = _G.KillOnSight_Util
+  if util and util.NormalizePlayerName then name = util:NormalizePlayerName(name) end
+  if type(name) ~= "string" then return nil end
+  name = name:gsub("%s*%-%s*", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
+  if name == "" then return nil end
+  return name:lower(), name
+end
+local function _LegacyFullName(oldKey, entry)
+  -- Forever originally used the legacy realm field for the SURNAME.
+  -- Only append it if the stored name is a single token. Never double-append.
+  local full = type(entry.fullName) == "string" and entry.fullName or nil
+  local name = type(entry.name) == "string" and entry.name or nil
+  local surname = type(entry.realm) == "string" and entry.realm:match("^%s*(.-)%s*$") or nil
+  if full and full ~= "" then return full end
+  if name and name ~= "" then
+    if name:find("[ %-]") then return name end
+    if surname and surname ~= "" then return name .. " " .. surname end
+  end
+  -- Keys with two components are unambiguous even if entry.name is first-only.
+  if type(oldKey) == "string" and oldKey:find("[ %-]") then return oldKey end
+  return name or oldKey
+end
+local function _MergeMigratedEntry(dst, src, kind)
+  if kind == "statsPlayers" then
+    -- Historical duplicate counters can overlap; max avoids inventing events.
+    for _, field in ipairs({"seenCount", "wins", "loses"}) do
+      dst[field] = math.max(tonumber(dst[field]) or 0, tonumber(src[field]) or 0)
+    end
+    local first, oldFirst = tonumber(dst.firstSeenAt) or 0, tonumber(src.firstSeenAt) or 0
+    if oldFirst > 0 and (first == 0 or oldFirst < first) then dst.firstSeenAt = oldFirst end
+    if (tonumber(src.lastSeenAt) or 0) > (tonumber(dst.lastSeenAt) or 0) then dst.lastSeenAt = src.lastSeenAt end
+  end
+  -- Never discard notes or other distinct metadata when entries collide.
+  for k, v in pairs(src) do
+    if dst[k] == nil or dst[k] == "" then dst[k] = v end
+  end
+end
+local function _MigrateNameData(realmDB)
+  local util = _G.KillOnSight_Util
+  if not (util and util.IsForeverNames and util:IsForeverNames()) then return end
+  local data = realmDB.data
+  if type(data) ~= "table" or (tonumber(data.nameSchemaVersion) or 0) >= NAME_SCHEMA_VERSION then return end
+  -- Preserve the original backup from v1 and take a fresh v2 snapshot.
+  if not realmDB.nameMigrationBackupV2 then
+    local snapshot = {schema=NAME_SCHEMA_VERSION, createdAt=Now()}
+    for _, kind in ipairs({"players", "honorPlayers", "statsPlayers"}) do
+      snapshot[kind] = {}
+      for key, entry in pairs(data[kind] or {}) do
+        if type(entry) == "table" then
+          local copy = {}; _MergeInto(copy, entry); snapshot[kind][key] = copy
+        end
+      end
+    end
+    realmDB.nameMigrationBackupV2 = snapshot
+  end
+  local changed = false
+  for _, kind in ipairs({"players", "honorPlayers", "statsPlayers"}) do
+    local entries = data[kind]
+    if type(entries) == "table" then
+      local keys = {}
+      for key in pairs(entries) do keys[#keys+1] = key end
+      table.sort(keys, function(x,y) return tostring(x) < tostring(y) end)
+      for _, oldKey in ipairs(keys) do
+        local entry = entries[oldKey]
+        if type(entry) == "table" then
+          local identity = _LegacyFullName(oldKey, entry)
+          local key, full = _NameIdentity(identity)
+          -- Never merge an unqualified first name with a full identity.
+          if key and full:find(" ", 1, true) then
+            if oldKey ~= key then
+              local dst = entries[key]
+              if dst and dst ~= entry then
+                -- Only merge when both records independently resolve to the same full name.
+                local otherKey = _NameIdentity(_LegacyFullName(key, dst))
+                if otherKey == key then
+                  _MergeMigratedEntry(dst, entry, kind)
+                  entries[oldKey] = nil
+                  entry = dst
+                  changed = true
+                end
+              elseif not dst then
+                entries[key] = entry
+                entries[oldKey] = nil
+                changed = true
+              end
+            end
+            if entries[key] == entry then
+              -- Stats uses name/realm as legacy components. Do not overwrite
+              -- name with the complete identity while realm is still populated:
+              -- older display paths would append the surname a second time.
+              if kind == "statsPlayers" then
+                local first, surname = full:match("^(%S+)%s+(.+)$")
+                entry.name = first or full
+                entry.realm = surname or entry.realm
+              else
+                entry.name = full
+              end
+              entry.fullName = full
+            end
+          end
+        end
+      end
+    end
+  end
+  data.nameSchemaVersion = NAME_SCHEMA_VERSION
+  if changed then
+    data.revision = (tonumber(data.revision) or 0) + 1
+    data.statsRevision = (tonumber(data.statsRevision) or 0) + 1
+  end
+end
+
+-- Rekey only identities supported by stored realm/fullName evidence. Keep unresolved
+-- legacy short names as separate entries, never assign them to a guessed realm.
+local function _RetailIdentityData(data)
+  local I=_G.KillOnSight_Identity
+  for _,kind in ipairs({"players","honorPlayers","statsPlayers"}) do
+    local out={}
+    for key,e in pairs(data[kind] or {}) do
+      if type(e)=="table" then
+        local raw=e.fullName or e.name or key
+        if type(raw)=="string" and not raw:find("-",1,true) and type(e.realm)=="string" and e.realm~="" then raw=raw.."-"..e.realm end
+        if type(raw)=="string" and not raw:find("-",1,true) and type(key)=="string" and key:find("-",1,true) then raw=key end
+        local full=I:NormalizePlayerName(raw)
+        local k=full and full:lower() or key
+        if full and full:find("-",1,true) then
+          if kind=="statsPlayers" then e.fullName=full; e.name,e.realm=full:match("^([^-]+)%-(.+)$") else e.name=full end
+        end
+        out[k]=_MergeRealmEntry(out[k],e,kind)
+      else out[key]=e end
+    end
+    data[kind]=out
+  end
+  return data
+end
+local function _PrepareRealmDataForMerge(sourceData)
+  local util = _G.KillOnSight_Util
+  if not (util and util.IsForeverNames and util:IsForeverNames()) then
+    local copy={}; _MergeInto(copy,sourceData); return _RetailIdentityData(copy)
+  end
+  if type(sourceData) ~= "table" then return sourceData end
+
+  -- Canonicalize each legacy realm independently before colliding keys are
+  -- merged. This lets First + legacy surname become distinct full identities
+  -- even when two old realm tables used the same first-name key. Work on a
+  -- copy so the original per-realm SavedVariables remain recoverable.
+  -- Copy only the identity-bearing tables that migration rewrites. Other
+  -- tables are read-only inputs to _MergeData and do not need a full snapshot.
+  local copy = {
+    players = {}, honorPlayers = {}, statsPlayers = {},
+    guilds = sourceData.guilds,
+    revision = sourceData.revision,
+    statsRevision = sourceData.statsRevision,
+    nameSchemaVersion = sourceData.nameSchemaVersion,
+  }
+  _MergeInto(copy.players, sourceData.players or {})
+  _MergeInto(copy.honorPlayers, sourceData.honorPlayers or {})
+  _MergeInto(copy.statsPlayers, sourceData.statsPlayers or {})
+  _MigrateNameData({data=copy, nameMigrationBackupV2=true})
+  return copy
+end
+
 function DB:Init()
   -- Use a single account-wide database shared across all realms/factions/characters.
   KillOnSightDB.global = KillOnSightDB.global or {}
   local realmDB = KillOnSightDB.global
 
-  -- One-time migration: if older builds stored per-realm DBs, merge them into the global DB.
-  if KillOnSightDB.realms and type(KillOnSightDB.realms) == "table" then
-    for _, old in pairs(KillOnSightDB.realms) do
-      if type(old) == "table" then
-        -- Merge profiles + assignments first
-        if type(old.profiles) == "table" then
-          realmDB.profiles = realmDB.profiles or {}
-          _MergeInto(realmDB.profiles, old.profiles)
-        end
-        if type(old.profileNameByChar) == "table" then
-          realmDB.profileNameByChar = realmDB.profileNameByChar or {}
-          _MergeInto(realmDB.profileNameByChar, old.profileNameByChar)
-        end
-        -- Merge main data tables (players/guilds/stats)
-        if type(old.data) == "table" then
-          realmDB.data = realmDB.data or {}
-          _MergeInto(realmDB.data, DEFAULTS.data) -- ensure structure
-          _MergeData(realmDB.data, old.data)
+  -- One-time migration: older builds retained the source tables after merging.
+  -- Repeating the merge on every load resurrected deleted entries and reset Stats.
+  -- An existing global data table indicates a prior build already initialized it.
+  if not realmDB.legacyRealmMigrationComplete then
+    if type(realmDB.data) ~= "table" and type(KillOnSightDB.realms) == "table" then
+      for _, old in pairs(KillOnSightDB.realms) do
+        if type(old) == "table" then
+          if type(old.profiles) == "table" then
+            realmDB.profiles = realmDB.profiles or {}
+            _MergeInto(realmDB.profiles, old.profiles)
+          end
+          if type(old.profileNameByChar) == "table" then
+            realmDB.profileNameByChar = realmDB.profileNameByChar or {}
+            _MergeInto(realmDB.profileNameByChar, old.profileNameByChar)
+          end
+          if type(old.data) == "table" then
+            realmDB.data = realmDB.data or {}
+            _MergeInto(realmDB.data, DEFAULTS.data)
+            local sourceData = _PrepareRealmDataForMerge(old.data)
+            _MergeData(realmDB.data, sourceData)
+          end
         end
       end
     end
+    realmDB.legacyRealmMigrationComplete = true
   end
 
   -- Ensure defaults exist on the global DB
@@ -319,20 +519,14 @@ function DB:Init()
     end
   end
 
-  -- prune very old change log if it grew huge
-  local data = realmDB.data
-  local changes = data.changes or {}
-  local count = 0
-  for _ in pairs(changes) do count = count + 1 end
-  if count > (CHANGELOG_KEEP + 200) then
-    -- keep last ~CHANGELOG_KEEP
-    local keys = {}
-    for k in pairs(changes) do keys[#keys+1] = k end
-    table.sort(keys)
-    for i=1, (#keys-CHANGELOG_KEEP) do
-      changes[keys[i]] = nil
-    end
-    data.oldestSeq = keys[#keys-CHANGELOG_KEEP+1] or 0
+  if not realmDB.midnightRealmIdentityV1 then
+    local backup={}; _MergeInto(backup,realmDB.data); realmDB.midnightIdentityBackup=backup
+    _RetailIdentityData(realmDB.data); realmDB.midnightRealmIdentityV1=true
+    self:_BumpStatsRevision()
+  end
+  -- Repair legacy Stats keys once after migrations, not every time the Stats UI redraws.
+  if self.ConsolidateStatsDuplicates then
+    self:ConsolidateStatsDuplicates()
   end
 
   -- Optional stats pruning (prevents long-term SV bloat)
@@ -376,55 +570,18 @@ function DB:GetData()
   return realmDB.data
 end
 
-function DB:GetOldestChangeSeq()
-  local d = self:GetData()
-  if d.oldestSeq then return d.oldestSeq end
-  local minSeq = nil
-  local changes = d.changes or {}
-  for s in pairs(changes) do
-    s = tonumber(s)
-    if s and (not minSeq or s < minSeq) then minSeq = s end
-  end
-  d.oldestSeq = minSeq or 0
-  return d.oldestSeq
-end
-
-function DB:PruneChangeLog()
-  local d = self:GetData()
-  d.changes = d.changes or {}
-  local seq = d.changeSeq or 0
-  if seq <= CHANGELOG_KEEP then
-    d.oldestSeq = d.oldestSeq or 0
-    return
-  end
-
-  local cutoff = seq - CHANGELOG_KEEP
-  for s in pairs(d.changes) do
-    local n = tonumber(s)
-    if n and n <= cutoff then
-      d.changes[s] = nil
+-- Persist insertion order to distinguish entries added within the same second.
+local function NextListOrder(data)
+  local maximum = tonumber(data.listAddOrder) or 0
+  for _, list in ipairs({data.players, data.guilds, data.honorPlayers}) do
+    for _, entry in pairs(list or {}) do
+      if type(entry) == "table" then
+        maximum = math.max(maximum, tonumber(entry.addedOrder) or 0)
+      end
     end
   end
-  -- Record an approximate oldest seq so Sync can detect "too far behind".
-  d.oldestSeq = cutoff + 1
-end
-
-function DB:_IncRevision()
-  local d = self:GetData()
-  d.revision = (d.revision or 0) + 1
-  return d.revision
-end
-
-function DB:_PushChange(op, kind, key, entry)
-  local d = self:GetData()
-  d.changeSeq = (d.changeSeq or 0) + 1
-  local seq = d.changeSeq
-  d.changes[seq] = { op=op, kind=kind, key=key, entry=entry, rev=d.revision }
-
-  -- Keep the change log bounded so diff-sync stays fast and SavedVariables don't balloon.
-  if (seq % CHANGELOG_PRUNE_EVERY) == 0 then
-    self:PruneChangeLog()
-  end
+  data.listAddOrder = maximum + 1
+  return data.listAddOrder
 end
 
 local function MakePlayerEntry(name, listType, reason, addedBy, existing, class)
@@ -433,8 +590,9 @@ local function MakePlayerEntry(name, listType, reason, addedBy, existing, class)
     class = class or (existing and existing.class) or nil,
     type = listType or L.KOS,
     reason = norm(reason),
-    addedBy = addedBy or UnitName("player") or "Unknown",
+    addedBy = addedBy or ((_G.KillOnSight_Util and _G.KillOnSight_Util:UnitPlayerName("player")) or (_G.KillOnSight_Util and _G.KillOnSight_Util:ReadPublic(UnitName,"player"))) or "Unknown",
     addedAt = existing and existing.addedAt or Now(),
+    addedOrder = existing and existing.addedOrder or nil,
     modifiedAt = Now(),
     lastSeenAt = existing and existing.lastSeenAt or nil,
     lastSeenZone = existing and existing.lastSeenZone or nil,
@@ -446,69 +604,85 @@ local function MakeGuildEntry(guild, listType, reason, addedBy, existing)
     guild = guild,
     type = listType or L.GUILD_KOS,
     reason = norm(reason),
-    addedBy = addedBy or UnitName("player") or "Unknown",
+    addedBy = addedBy or ((_G.KillOnSight_Util and _G.KillOnSight_Util:UnitPlayerName("player")) or (_G.KillOnSight_Util and _G.KillOnSight_Util:ReadPublic(UnitName,"player"))) or "Unknown",
     addedAt = existing and existing.addedAt or Now(),
+    addedOrder = existing and existing.addedOrder or nil,
     modifiedAt = Now(),
     lastSeenAt = existing and existing.lastSeenAt or nil,
     lastSeenZone = existing and existing.lastSeenZone or nil,
   }
 end
 
+-- Honor is a private, independent list (not part of KoS sync or alerts).
+local function CanonicalPlayerKey(name)
+  local util = _G.KillOnSight_Util
+  return util and util:PlayerKey(name) or (type(name) == "string" and name:lower() or nil)
+end
+
+function DB:LookupHonor(name)
+  name = norm(name)
+  if not name then return nil end
+  return (self:GetData().honorPlayers or {})[CanonicalPlayerKey(name)]
+end
+function DB:AddHonor(name, class)
+  name = norm(name)
+  if not name then return false end
+  local d = self:GetData()
+  d.honorPlayers = d.honorPlayers or {}
+  if not name:find("-",1,true) then name=_G.KillOnSight_Identity:Qualify(name) or name end
+  local key = CanonicalPlayerKey(name)
+  if d.honorPlayers[key] then return false end
+  d.honorPlayers[key] = {name=name, class=class, addedAt=Now(), addedOrder=NextListOrder(d)}
+  local N = _G.KillOnSight_Nearby
+  if N and N.OnListChanged then N:OnListChanged("H", key) end
+  return true
+end
+function DB:RemoveHonor(name)
+  name = norm(name)
+  if not name then return false end
+  local d = self:GetData()
+  d.honorPlayers = d.honorPlayers or {}
+  local key = CanonicalPlayerKey(name)
+  if not d.honorPlayers[key] then return false end
+  d.honorPlayers[key] = nil
+  local N = _G.KillOnSight_Nearby
+  if N and N.OnListChanged then N:OnListChanged("H", key) end
+  return true
+end
+
 function DB:AddPlayer(name, listType, reason, addedBy, class)
   name = norm(name); if not name then return false end
-  local key = name:lower()
-  -- Retail/Midnight: some UI surfaces provide full names (Name-Realm) while Nearby normalizes
-  -- to short names. Notify Nearby for both keys so tags update immediately either way.
-  local shortKey
-  if _G.Ambiguate then
-    local s = Ambiguate(name, "short")
-    if s and s ~= "" then
-      shortKey = s:lower()
-    end
-  end
+  if not name:find("-",1,true) then name=_G.KillOnSight_Identity:Qualify(name) or name end
+  local key = CanonicalPlayerKey(name)
+  -- Keep realm-qualified player keys distinct.
   local d = self:GetData()
   local existing = d.players[key]
   local entry = MakePlayerEntry(name, listType, reason, addedBy, existing, class)
+  if not existing then entry.addedOrder = NextListOrder(d) end
   d.players[key] = entry
-  self:_IncRevision()
-  self:_PushChange("upsert","P",key,entry)
   local N = _G.KillOnSight_Nearby
   if N and N.OnListChanged then
     pcall(function() N:OnListChanged("P", key) end)
-    if shortKey and shortKey ~= key then pcall(function() N:OnListChanged("P", shortKey) end) end
   end
   return true
 end
 
 function DB:RemovePlayer(name)
   name = norm(name); if not name then return false end
-  local key = name:lower()
-  local shortKey
-  if _G.Ambiguate then
-    local s = Ambiguate(name, "short")
-    if s and s ~= "" then
-      shortKey = s:lower()
-    end
-  end
+  local key = CanonicalPlayerKey(name)
   local d = self:GetData()
   local removedKey
   if d.players[key] then
     removedKey = key
-  elseif shortKey and d.players[shortKey] then
-    -- Allow removing a player even if this client stored/entered Name-Realm earlier.
-    removedKey = shortKey
   end
 
   if removedKey then
     d.players[removedKey] = nil
-    self:_IncRevision()
-    self:_PushChange("delete","P",removedKey,nil)
     local N = _G.KillOnSight_Nearby
     if N and N.OnListChanged then
-      -- Notify both full and short keys so Nearby retags immediately regardless of how the entry was stored.
+      -- Notify Nearby of the exact removed identity.
       pcall(function() N:OnListChanged("P", key) end)
-      if shortKey and shortKey ~= key then pcall(function() N:OnListChanged("P", shortKey) end) end
-    end
+      end
     return true
   end
   return false
@@ -518,11 +692,22 @@ function DB:AddGuild(guild, listType, reason, addedBy)
   guild = norm(guild); if not guild then return false end
   local key = guild:lower()
   local d = self:GetData()
-  local existing = d.guilds[key]
-  local entry = MakeGuildEntry(guild, listType, reason, addedBy, existing)
+  local existing
+  for storedKey, entry in pairs(d.guilds) do
+    if type(entry) == "table" then
+      local storedGuild = norm(entry.guild)
+      if (storedGuild and storedGuild:lower() == key) or (type(storedKey) == "string" and storedKey:lower() == key) then
+        existing = entry
+        break
+      end
+    end
+  end
+  -- Treat Add as idempotent. In particular, do not replace an existing
+  -- guild record with a blank reason when the Add button is clicked again.
+  if existing then return false end
+  local entry = MakeGuildEntry(guild, listType, reason, addedBy, nil)
+  entry.addedOrder = NextListOrder(d)
   d.guilds[key] = entry
-  self:_IncRevision()
-  self:_PushChange("upsert","G",key,entry)
   local N = _G.KillOnSight_Nearby
   if N and N.OnListChanged then pcall(function() N:OnListChanged("G", key) end) end
   return true
@@ -534,8 +719,6 @@ function DB:RemoveGuild(guild)
   local d = self:GetData()
   if d.guilds[key] then
     d.guilds[key] = nil
-    self:_IncRevision()
-    self:_PushChange("delete","G",key,nil)
     local N = _G.KillOnSight_Nearby
     if N and N.OnListChanged then pcall(function() N:OnListChanged("G", key) end) end
     return true
@@ -545,7 +728,7 @@ end
 
 function DB:LookupPlayer(name)
   if not name then return nil end
-  return self:GetData().players[name:lower()]
+  return self:GetData().players[CanonicalPlayerKey(name)]
 end
 
 function DB:LookupGuild(guild)
@@ -555,15 +738,13 @@ end
 
 function DB:SetPlayerClass(name, class)
   if not name or not class then return false end
-  local key = name:lower()
+  local key = CanonicalPlayerKey(name)
   local d = self:GetData()
   local e = d.players[key]
   if not e then return false end
   if e.class == class then return false end
   e.class = class
   e.modifiedAt = Now()
-  self:_IncRevision()
-  self:_PushChange("upsert","P",key,e)
   return true
 end
 
@@ -571,7 +752,7 @@ end
 -- This is metadata only and does not affect detection.
 function DB:SetPlayerReason(name, reason)
   name = norm(name); if not name then return false end
-  local key = name:lower()
+  local key = CanonicalPlayerKey(name)
   local d = self:GetData()
   local e = d.players[key]
   if not e then return false end
@@ -582,8 +763,25 @@ function DB:SetPlayerReason(name, reason)
 
   e.reason = r
   e.modifiedAt = Now()
-  self:_IncRevision()
-  self:_PushChange("upsert","P",key,e)
+  return true
+end
+-- Notes for Guild KoS and Honoured entries; metadata only.
+function DB:SetGuildReason(guild, reason)
+  local e = self:LookupGuild(guild)
+  if not e then return false end
+  local r = norm(reason)
+  if r == "" then r = nil end
+  if e.reason == r then return false end
+  e.reason, e.modifiedAt = r, Now()
+  return true
+end
+function DB:SetHonorReason(name, reason)
+  local e = self:LookupHonor(name)
+  if not e then return false end
+  local r = norm(reason)
+  if r == "" then r = nil end
+  if e.reason == r then return false end
+  e.reason, e.modifiedAt = r, Now()
   return true
 end
 function DB:HasPlayer(name)
@@ -609,11 +807,122 @@ function DB:MarkSeenGuild(guild)
   end
 end
 
--- Enemy encounter stats (separate from KoS/Guild lists; not synced)
+-- Enemy encounter stats (separate from KoS/Guild lists)
+local function _ForeverStatsMode() return false end
+
 local function _StatsKey(name)
-  if not name or name == "" then return nil end
-  local matched = name:match("^[^-]+")
-  return (matched or name):lower()
+  local identity = _G.KillOnSight_Identity
+  if identity and identity.StatsKey then return identity:StatsKey(name) end
+  if type(name) ~= "string" or name == "" then return nil end
+  if _ForeverStatsMode() then
+    return (name:gsub("%-", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")):lower()
+  end
+  return (name:match("^[^-]+") or name):lower()
+end
+
+local function _MergeStatsRecord(dst, src)
+  if not dst or not src then return end
+  for _, field in ipairs({"seenCount", "wins", "loses"}) do
+    -- Legacy duplicates often count the same encounter twice: avoid inflation.
+    dst[field] = math.max(tonumber(dst[field]) or 0, tonumber(src[field]) or 0)
+  end
+  local first = tonumber(src.firstSeenAt) or 0
+  if first > 0 and (not dst.firstSeenAt or dst.firstSeenAt == 0 or first < dst.firstSeenAt) then dst.firstSeenAt = first end
+  if (tonumber(src.lastSeenAt) or 0) > (tonumber(dst.lastSeenAt) or 0) then dst.lastSeenAt = src.lastSeenAt end
+  for _, field in ipairs({"classFile", "guild", "faction", "realm", "fullName"}) do
+    if (not dst[field] or dst[field] == "") and src[field] and src[field] ~= "" then dst[field] = src[field] end
+  end
+end
+
+-- A measured hot-path guard: detection can revisit the same Forever identity many
+-- times while the historical Stats table remains unchanged. The startup/manual
+-- consolidation pass invalidates this cache; replacing the table also resets it.
+local _consolidatedStatsTable
+local _consolidatedStatsKeys = {}
+local _fullyConsolidatedStatsTable
+
+local function _ConsolidateForeverStats(data, fullKey)
+  if not _ForeverStatsMode() then return end
+  local stats = data.statsPlayers or {}
+  -- Init/repair has reconciled the entire table. All runtime Stats writes use
+  -- _StatsKey(), so a newly seen identity cannot introduce a legacy alias.
+  if _fullyConsolidatedStatsTable == stats then return end
+  if _consolidatedStatsTable ~= stats then
+    _consolidatedStatsTable = stats
+    _consolidatedStatsKeys = {}
+  end
+  if _consolidatedStatsKeys[fullKey] then return end
+  -- Consolidate alternative separators and old first-name-only records.
+  -- Never merge two distinct full names merely because they share a first name.
+  local target = stats[fullKey]
+  for oldKey, entry in pairs(stats) do
+    if oldKey ~= fullKey and type(entry) == "table" then
+      local canonical = _StatsKey(entry.fullName or ((entry.name or "") .. ((entry.realm and entry.realm ~= "") and (" " .. entry.realm) or "")))
+      local keyCanonical = _StatsKey(oldKey)
+      local exact = canonical == fullKey or keyCanonical == fullKey
+      -- A first-name-only record is never proof of the same player.
+      -- Merge only when both records explicitly resolve to the same full identity.
+      if exact then
+        if not target then target = entry; stats[fullKey] = target
+        else _MergeStatsRecord(target, entry) end
+        stats[oldKey] = nil
+        data.statsRevision = (tonumber(data.statsRevision) or 0) + 1
+      end
+    end
+  end
+  _consolidatedStatsKeys[fullKey] = true
+end
+
+-- Repair historical Stats keys on demand, including records already saved before
+-- a player is sighted again. Never combine two different surnames.
+function DB:ConsolidateStatsDuplicates()
+  if not _ForeverStatsMode() then return 0 end
+  local data = self:GetData()
+  local stats = data.statsPlayers or {}
+  _consolidatedStatsTable = stats
+  _consolidatedStatsKeys = {}
+  _fullyConsolidatedStatsTable = nil
+  local function canonical(k, e)
+    local name = type(e.fullName) == "string" and e.fullName or ""
+    if name == "" then
+      name = type(e.name) == "string" and e.name or ""
+      if type(e.realm) == "string" and e.realm ~= "" then
+        local base = name:match("^([^%s%-]+)") or name
+        name = base .. " " .. e.realm
+      end
+    end
+    local key = _StatsKey(name)
+    if key and key:find(" ", 1, true) then return key end
+    key = _StatsKey(k)
+    if key and key:find(" ", 1, true) then return key end
+    return nil
+  end
+  local changes = 0
+  local keys = {}
+  for k in pairs(stats) do keys[#keys+1] = k end
+  for _, k in ipairs(keys) do
+    local e = stats[k]
+    if type(e) == "table" then
+      local c = canonical(k, e)
+      if c then
+        if c ~= k then
+          if type(stats[c]) == "table" then _MergeStatsRecord(stats[c], e)
+          else stats[c] = e end
+          stats[k] = nil
+          changes = changes + 1
+        end
+        _consolidatedStatsKeys[c] = true
+      end
+    end
+  end
+  if changes > 0 then
+    data.statsRevision = (tonumber(data.statsRevision) or 0) + 1
+  end
+  -- The complete pass ran successfully. Future DB APIs write canonical keys,
+  -- so no per-sighting full-table scan is needed until an explicit repair.
+  _consolidatedStatsTable = stats
+  _fullyConsolidatedStatsTable = stats
+  return changes
 end
 
 -- Update / create an enemy stats record WITHOUT incrementing encounter count.
@@ -635,11 +944,12 @@ function DB:NoteEnemySeen(name, classFile, guild, guid, factionGroup)
     return
   end
 
+  if _ForeverStatsMode() and key:find(" ", 1, true) then _ConsolidateForeverStats(d, key) end
   local now = Now()
   local e = d.statsPlayers[key]
   if not e then
     e = {
-      name = name:match("^[^-]+") or name,
+      name = _ForeverStatsMode() and key or (name:match("^[^-]+") or name),
       firstSeenAt = now,
       lastSeenAt = now,
       seenCount = 0, -- incremented by StatsAddSeenEncounter()
@@ -655,7 +965,7 @@ function DB:NoteEnemySeen(name, classFile, guild, guid, factionGroup)
 
   -- If we weren't given class, try GUID lookup (works on many clients when GUID is resolvable).
   if (not classFile or classFile == "") and guid and guid ~= "" and GetPlayerInfoByGUID then
-    local _, cls = GetPlayerInfoByGUID(guid)
+    local _, cls = _G.KillOnSight_Util:ReadPublic(GetPlayerInfoByGUID,guid)
     classFile = cls
   end
 
@@ -677,6 +987,10 @@ function DB:NoteEnemySeen(name, classFile, guild, guid, factionGroup)
   if name and name ~= "" then
     local base = name:match("^[^-]+") or name
     local realm = name:match("^[^-]+%-(.+)$") or ""
+    if _ForeverStatsMode() then
+      base = key:match("^(%S+)") or key
+      realm = key:match("^%S+ (.+)$") or ""
+    end
     if e.name ~= base then e.name = base; self:_BumpStatsRevision() end
     if e.realm ~= realm then e.realm = realm; self:_BumpStatsRevision() end
     if e.fullName ~= name then e.fullName = name; self:_BumpStatsRevision() end
@@ -696,10 +1010,11 @@ function DB:StatsAddSeenEncounter(name)
   local d = self:GetData(); d.statsPlayers = d.statsPlayers or {}
   local key = _StatsKey(name)
   if not key then return end
+  if _ForeverStatsMode() and key:find(" ", 1, true) then _ConsolidateForeverStats(d, key) end
   local now = Now()
   local e = d.statsPlayers[key]
   if not e then
-    e = { name = name:match("^[^-]+") or name, firstSeenAt = now, lastSeenAt = now, seenCount = 0 }
+    e = { name = name:match("^[^-]+") or name, fullName=name, realm=name:match("^[^-]+%-(.+)$"), firstSeenAt = now, lastSeenAt = now, seenCount = 0 }
     d.statsPlayers[key] = e
     self:_BumpStatsRevision()
   end
@@ -714,7 +1029,7 @@ function DB:StatsAddWin(name)
   if not key then return end
   local e = d.statsPlayers[key]
   if not e then
-    e = { name = name:match("^[^-]+") or name, firstSeenAt = Now(), lastSeenAt = Now(), seenCount = 0 }
+    e = { name = name:match("^[^-]+") or name, fullName=name, realm=name:match("^[^-]+%-(.+)$"), firstSeenAt = Now(), lastSeenAt = Now(), seenCount = 0 }
     d.statsPlayers[key] = e
     self:_BumpStatsRevision()
   end
@@ -728,7 +1043,7 @@ function DB:StatsAddLoss(name)
   if not key then return end
   local e = d.statsPlayers[key]
   if not e then
-    e = { name = name:match("^[^-]+") or name, firstSeenAt = Now(), lastSeenAt = Now(), seenCount = 0 }
+    e = { name = name:match("^[^-]+") or name, fullName=name, realm=name:match("^[^-]+%-(.+)$"), firstSeenAt = Now(), lastSeenAt = Now(), seenCount = 0 }
     d.statsPlayers[key] = e
     self:_BumpStatsRevision()
   end
@@ -753,51 +1068,18 @@ function DB:HasStatsPlayer(name)
   return d.statsPlayers[key] ~= nil
 end
 
--- Apply changes received from sync
-function DB:ApplyRemoteChange(sender, change)
-  local d = self:GetData()
-  if not change or not change.kind or not change.key then return end
-
-  if change.kind == "P" then
-    if change.op == "delete" then
-      d.players[change.key] = nil
-    elseif change.op == "upsert" and change.entry then
-      d.players[change.key] = change.entry
-    end
-  elseif change.kind == "G" then
-    if change.op == "delete" then
-      d.guilds[change.key] = nil
-    elseif change.op == "upsert" and change.entry then
-      d.guilds[change.key] = change.entry
-    end
-  end
-
-  -- keep our revision monotonic
-  d.revision = math.max(tonumber(d.revision or 0), tonumber(change.rev or 0))
-
-  -- record remote changes locally so we can forward them to peers
-  d.changes = d.changes or {}
-  d.changeSeq = (d.changeSeq or 0) + 1
-  local seq = d.changeSeq
-  d.changes[seq] = { op = change.op, kind = change.kind, key = change.key, entry = change.entry, rev = change.rev }
-  if (seq % CHANGELOG_PRUNE_EVERY) == 0 then
-    self:PruneChangeLog()
-  end
-end
-
-
 function DB:AddLastAttacker(name, guid, zone, guild, classFile)
   if not name or name == "" then return end
   local d = self:GetData()
   d.lastAttackers = d.lastAttackers or {}
-  local keyName = name:lower()
+  local keyName = CanonicalPlayerKey(name)
   local keyGUID = (guid and guid ~= "") and guid or nil
 
 
   -- Resolve/persist class immediately when possible (prevents "late recolor" after login)
   local class = _NormalizeClassForDB(classFile)
   if not class and keyGUID and GetPlayerInfoByGUID then
-    local _, cls = GetPlayerInfoByGUID(keyGUID)
+    local _, cls = _G.KillOnSight_Util:ReadPublic(GetPlayerInfoByGUID,keyGUID)
     class = _NormalizeClassForDB(cls)
   end
   -- remove existing entry (prefer GUID match when available)
@@ -806,7 +1088,7 @@ function DB:AddLastAttacker(name, guid, zone, guild, classFile)
     if e then
       if keyGUID and e.guid == keyGUID then
         table.remove(d.lastAttackers, j)
-      elseif (not keyGUID) and e.name and e.name:lower() == keyName then
+      elseif (not keyGUID) and e.name and CanonicalPlayerKey(e.name) == keyName then
         table.remove(d.lastAttackers, j)
       end
     end
@@ -832,7 +1114,7 @@ function DB:UpdateLastAttackerGuild(name, guild)
   local d = self:GetData()
   d.lastAttackers = d.lastAttackers or {}
 
-  local keyName = (name and name ~= "") and name:lower() or nil
+  local keyName = (name and name ~= "") and CanonicalPlayerKey(name) or nil
   local keyGUID = (name and name:find("^Player%-")) and name or nil
   -- If caller passed a GUID in the first arg, match by GUID; otherwise match by name.
   for j = 1, #d.lastAttackers do
@@ -844,7 +1126,7 @@ function DB:UpdateLastAttackerGuild(name, guild)
           self:NoteEnemySeen(e.name or name, e.class, guild, e.guid)
         end
         return
-      elseif (not keyGUID) and keyName and e.name and e.name:lower() == keyName then
+      elseif (not keyGUID) and keyName and e.name and CanonicalPlayerKey(e.name) == keyName then
         e.guild = guild
         if self.NoteEnemySeen then
           self:NoteEnemySeen(e.name or name, e.class, guild, e.guid)
@@ -887,6 +1169,9 @@ end
 function DB:ClearStatsPlayers()
   local d = self:GetData()
   d.statsPlayers = {}
+  _consolidatedStatsTable = d.statsPlayers
+  _consolidatedStatsKeys = {}
+  _fullyConsolidatedStatsTable = d.statsPlayers
   d.lastAttackers = {}
   self:_BumpStatsRevision()
 end

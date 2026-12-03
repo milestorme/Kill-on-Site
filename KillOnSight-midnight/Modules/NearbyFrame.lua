@@ -1,3 +1,4 @@
+local T = _G.KillOnSight_BountyText or function(s) return s end
 -- NearbyFrame.lua
 -- Spy-like nearby enemies window (small, scrollable, clickable)
 -- Retail / Midnight only.
@@ -6,6 +7,17 @@ local L = KillOnSight_L
 
 local function GetDB() return _G.KillOnSight_DB end
 local function GetNotifier() return _G.KillOnSight_Notifier end
+
+local function IsRegionalUniqueNamesEnabled()
+  local util = _G.KillOnSight_Util
+  return util and util:IsForeverNames() or false
+end
+
+local function GetForeverFullUnitName(unit)
+  local util = _G.KillOnSight_Util
+  return util and util:UnitPlayerName(unit) or nil
+end
+
 
 -- Retail can return protected/"secret" GUID values in certain PvP/instance contexts.
 -- Never use non-string GUIDs as table keys or in comparisons.
@@ -58,16 +70,23 @@ end
 
 -- Recompute KoS/Guild tagging for a Nearby entry based on current lists.
 -- Hidden is handled separately and should not be persisted as kosType.
+local function IsHonored(e, DB)
+  return e and DB and DB.LookupHonor and DB:LookupHonor(e.fullName or e.name) ~= nil
+end
+
 local function ComputeKoSTypeForEntry(e, DB)
   if not e or not DB then return nil end
-  local name = e.name
+  local name = e.fullName or e.name
   if name and DB.LookupPlayer and DB:LookupPlayer(name) then
     return L.KOS
   end
   local g = e.guild
   if g and g ~= "" and DB.LookupGuild and DB:LookupGuild(g) then
+    if IsHonored(e, DB) then return nil end
     return L.GUILD_KOS
   end
+  local B=_G.KillOnSight_Bounty
+  if B and B:Get(name) and not IsHonored(e,DB) then return "Bounty" end
   return nil
 end
 
@@ -97,7 +116,7 @@ local Nearby = {
   headerFrame = nil,
   bottomButtons = nil,
   ticker = nil,
-  tickerInterval = 0.5,
+  tickerInterval = 1.0,
   orderCounter = 0,
 
   -- Midnight perf: keep a stable sorted list and refresh at a capped rate.
@@ -105,7 +124,7 @@ local Nearby = {
   _sortedDirty = true,
   _refreshTimer = nil,
   _nextAllowedRefresh = 0,
-  refreshInterval = 0.10, -- seconds (10 fps max)
+  refreshInterval = 0.08, -- coalesce event bursts, up to 12.5 redraws/sec
 }
 
 -- Font choices for Nearby list player names.
@@ -361,9 +380,14 @@ end
     GameTooltip:AddLine(className, c.r, c.g, c.b)
   end
 
-  -- Spec (Retail inspect; present when known)
-  if e.spec and e.spec ~= "" then
-    GameTooltip:AddLine(e.spec, 0.7, 0.9, 1)
+  -- Spec: suppress duplicate class-only values when inspect data is unavailable.
+  local localizedClass = e.class and ((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[e.class])
+    or (LOCALIZED_CLASS_NAMES_FEMALE and LOCALIZED_CLASS_NAMES_FEMALE[e.class])) or nil
+  local specText = type(e.spec) == "string" and e.spec:match("^%s*(.-)%s*$") or nil
+  local duplicateClass = specText and (specText:lower() == tostring(localizedClass or ""):lower()
+    or specText:upper() == tostring(e.class or ""):upper())
+  if specText and specText ~= "" and not duplicateClass then
+    GameTooltip:AddLine(specText, 0.7, 0.9, 1)
   elseif e.guid then
     -- Only show "Inspecting..." if we actually have an active request queued/pending for this GUID.
     local mgr = self._inspectMgr
@@ -380,47 +404,19 @@ end
   end
 
 
-  -- Realm resolution (handles cases where Blizzard shows Guild-Realm instead of Name-Realm)
-  if (not e.realm or e.realm == "") and e.guid then
-    -- Prefer live unit full name when available
-    local unit = self._FindUnitByGuid and self:_FindUnitByGuid(e.guid)
-    if unit and unit ~= "" and UnitExists and UnitExists(unit) and GetUnitFullNameSafe then
-      local fn, r = GetUnitFullNameSafe(unit)
-      if r and r ~= "" then
-        e.realm = r
-        e.fullName = (fn and fn ~= "" and (fn .. "-" .. r)) or (e.name and (e.name .. "-" .. r))
-      end
-    end
-  end
-  -- Fallback: sometimes tooltip provides guild as "Guild-Realm" while name lacks realm
-  if (not e.realm or e.realm == "") and e.guild and e.guild ~= "" then
-    local cand = e.guild:match(".*%-(.+)$")
-    if cand and cand ~= "" then
-      -- Basic sanity: realms are short and mostly letters/apostrophes
-      if #cand <= 32 and cand:match("[A-Za-z]") then
-        e.realm = cand
-        e.fullName = (e.name and (e.name .. "-" .. cand)) or e.fullName
-      end
-    end
-  end
-  -- Persist realm/fullName into Stats DB when we learn it
-  if e.realm and e.realm ~= "" and e.guid and GetDB then
-    local DB = GetDB()
-    if DB and DB.NoteEnemySeen then
-      DB:NoteEnemySeen(e.fullName or (e.name .. "-" .. e.realm), e.class, e.guild, e.guid, e.factionGroup)
-    end
-  end
-
   -- Realm
   if e.realm and e.realm ~= "" then
     GameTooltip:AddLine(e.realm, 0.8, 0.8, 0.8)
   end
 
 
+  if e.honored then GameTooltip:AddLine("[" .. L.UI_HONOURED .. "]", 0.2, 0.9, 0.4) end
   if e.kosType == L.KOS then
     GameTooltip:AddLine(L.TT_ON_KOS, 1,0.2,0.2)
   elseif e.kosType == L.GUILD_KOS then
     GameTooltip:AddLine(L.TT_GUILD_KOS, 1,0.8,0.2)
+  elseif e.kosType == "Bounty" then
+    GameTooltip:AddLine(T("Bounty target"),0.7,0.45,1)
   elseif (e.isHidden == true) or (e.kosType == L.HIDDEN) then
     GameTooltip:AddLine("[" .. (L.HIDDEN or "Hidden") .. "]", 0.7,0.7,0.7)
   end
@@ -444,7 +440,9 @@ function Nearby:StartTicker()
   if self.ticker then return end
   self.ticker = C_Timer.NewTicker(self.tickerInterval or 0.5, function()
     -- periodic refresh so TTL prune + autohide works even when no new events happen
-    if self.frame and (self.frame:IsShown() or (GetDB() and GetDB():GetProfile().showNearbyFrame ~= false)) then
+    local db = GetDB()
+    local profile = db and db:GetProfile()
+    if self.frame and (self.frame:IsShown() or (profile and profile.showNearbyFrame ~= false)) then
       self:Refresh()
     end
   end)
@@ -462,8 +460,7 @@ local function Now() return GetTime() end
 
 local function SafeEnableMouse(obj, enabled)
   if not obj or not obj.EnableMouse then return end
-  if InCombatLockdown and InCombatLockdown() then return end
-  -- Never gate on InCombatLockdown for Nearby; attempt immediately with a pcall guard.
+  if _G.KillOnSight_Util:IsCombatBlocked() then return end
   local ok = pcall(function() obj:EnableMouse(enabled and true or false) end)
   if ok then return end
   -- If it errors (taint/protection), fail silently; Nearby will still function visually.
@@ -473,34 +470,15 @@ SafeSetShown = function(frame, shown)
   if not frame then return end
 
   -- Retail BG/instances: SetShown/Show/Hide can be protected in combat.
-  if InCombatLockdown and InCombatLockdown() then
+  if _G.KillOnSight_Util:IsCombatBlocked() then
     -- Defer until combat ends
     if not _G.__KOS_SAFESET_PEND then _G.__KOS_SAFESET_PEND = {} end
     _G.__KOS_SAFESET_PEND[frame] = shown and true or false
 
-    if not _G.__KOS_SAFESET_FRAME and CreateFrame then
-      local f = CreateFrame("Frame")
-      f:RegisterEvent("PLAYER_REGEN_ENABLED")
-      f:SetScript("OnEvent", function()
-        if InCombatLockdown and InCombatLockdown() then return end
-        local pend = _G.__KOS_SAFESET_PEND
-        if not pend then return end
-        _G.__KOS_SAFESET_PEND = {}
-        for fr, want in pairs(pend) do
-          pcall(function()
-            if fr and fr.SetShown then
-              fr:SetShown(want)
-            elseif fr then
-              if want then fr:Show() else fr:Hide() end
-            end
-          end)
-        end
-      end)
-      _G.__KOS_SAFESET_FRAME = f
-    end
     return
   end
 
+  if _G.__KOS_SAFESET_PEND then _G.__KOS_SAFESET_PEND[frame]=nil end
   pcall(function()
     if frame.SetShown then
       frame:SetShown(shown and true or false)
@@ -513,59 +491,17 @@ end
 
 
 -- Combat-safe executor: defers protected UI changes until combat ends (Retail/BG safe)
-function Nearby:_EnsureCombatDeferFrame()
-  if self._combatDeferFrame or not CreateFrame then return end
-  local f = CreateFrame("Frame")
-  f:RegisterEvent("PLAYER_REGEN_ENABLED")
-  f:SetScript("OnEvent", function()
-    if InCombatLockdown and InCombatLockdown() then return end
-    if Nearby and Nearby._deferred then
-      Nearby:_FlushDeferred()
-    end
-  end)
-  self._combatDeferFrame = f
-end
-
 function Nearby:_FlushDeferred()
-  if InCombatLockdown and InCombatLockdown() then return end
-  local q = self._deferred
-  if not q or #q == 0 then
-    if self._combatDeferFrame then
-      pcall(function()
-        self._combatDeferFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
-        self._combatDeferFrame:SetScript("OnEvent", nil)
-      end)
-      self._combatDeferFrame = nil
-    end
-    return
-  end
-
-  self._deferred = {}
-  for _,fn in ipairs(q) do
-    if type(fn) == "function" then
-      pcall(fn)
-    end
-  end
-
-  if not self._deferred or #self._deferred == 0 then
-    if self._combatDeferFrame then
-      pcall(function()
-        self._combatDeferFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
-        self._combatDeferFrame:SetScript("OnEvent", nil)
-      end)
-      self._combatDeferFrame = nil
-    end
-  else
-    self:_EnsureCombatDeferFrame()
-  end
+  if _G.KillOnSight_Util:IsCombatBlocked() then return end
+  local q=self._deferred; self._deferred={}
+  for _,fn in ipairs(q or {}) do if type(fn)=="function" then pcall(fn) end end
 end
 
 function Nearby:_RunOrDefer(fn)
   if type(fn) ~= "function" then return end
-  if InCombatLockdown and InCombatLockdown() then
+  if _G.KillOnSight_Util:IsCombatBlocked() then
     self._deferred = self._deferred or {}
     table.insert(self._deferred, fn)
-    self:_EnsureCombatDeferFrame()
     return
   end
   fn()
@@ -576,39 +512,15 @@ end
 local function SafeSetWidth(nearbyObj, width)
   if not nearbyObj or not nearbyObj.frame or not nearbyObj.frame.SetWidth then return end
 
-  if InCombatLockdown and InCombatLockdown() then
+  if _G.KillOnSight_Util:IsCombatBlocked() then
     -- Defer until combat ends
     if not _G.__KOS_SAFEWIDTH_PEND then _G.__KOS_SAFEWIDTH_PEND = {} end
     _G.__KOS_SAFEWIDTH_PEND[nearbyObj] = width
 
-    if not _G.__KOS_SAFEWIDTH_FRAME and CreateFrame then
-      local f = CreateFrame("Frame")
-      f:RegisterEvent("PLAYER_REGEN_ENABLED")
-      f:SetScript("OnEvent", function()
-        if InCombatLockdown and InCombatLockdown() then return end
-        local pend = _G.__KOS_SAFEWIDTH_PEND
-        if not pend then return end
-        _G.__KOS_SAFEWIDTH_PEND = {}
-        for obj, w in pairs(pend) do
-          pcall(function()
-            if obj and obj.frame and obj.frame.SetWidth then
-              obj.frame:SetWidth(w)
-              if obj._ApplyRowWidths then obj:_ApplyRowWidths(w) end
-            end
-          end)
-          if obj then
-            obj._widthAnimating = false
-            if obj.frame and obj.frame.SetScript then
-              obj.frame:SetScript("OnUpdate", nil)
-            end
-          end
-        end
-      end)
-      _G.__KOS_SAFEWIDTH_FRAME = f
-    end
     return
   end
 
+  if _G.__KOS_SAFEWIDTH_PEND then _G.__KOS_SAFEWIDTH_PEND[nearbyObj]=nil end
   pcall(function()
     nearbyObj.frame:SetWidth(width)
     if nearbyObj._ApplyRowWidths then nearbyObj:_ApplyRowWidths(width) end
@@ -627,15 +539,11 @@ local function NormalizeName(name)
              :gsub("|T.-|t", "")
              :gsub("^%s+", "")
              :gsub("%s+$", "")
-  -- Make names consistent with Spy: strip realm suffix.
-  -- IMPORTANT: Avoid Ambiguate() on UTF-8 names with diacritics, as it can mangle multibyte sequences
-  -- on some clients, causing Nearby to display "weird characters" while Stats (raw UnitName) looks correct.
-  if _G.Ambiguate and not tostring(name):find("[\128-\255]") then
-    name = Ambiguate(name, "short")
-  else
-    name = name:gsub("%-.+$", "")
+  -- Forever stores the second component as a surname, not a realm.
+  if IsRegionalUniqueNamesEnabled() then
+    return name:gsub("%-", " ", 1)
   end
-  return name
+  return _G.KillOnSight_Identity:NormalizePlayerName(name)
 end
 
 local function ExtractRealm(name)
@@ -657,6 +565,13 @@ local function BuildTargetName(entry)
              :gsub("|T.-|t", "")
              :gsub("^%s+", "")
              :gsub("%s+$", "")
+
+  if IsRegionalUniqueNamesEnabled() then
+    -- Forever targeting requires the complete character name, including the
+    -- surname, separated by a space. Never append or interpret a realm here.
+    return name
+  end
+
   if entry.realm and entry.realm ~= "" and not name:find("%-") then
     name = name .. "-" .. entry.realm
   end
@@ -777,11 +692,11 @@ end
 
 function Nearby:_SetFrameHeightSafe(h)
   if not self.frame then return end
-  if InCombatLockdown and InCombatLockdown() then
+  if _G.KillOnSight_Util:IsCombatBlocked() then
     self._pendingHeight = h
     if not self._heightRetryTicker and C_Timer and C_Timer.NewTicker then
       self._heightRetryTicker = C_Timer.NewTicker(1, function()
-        if InCombatLockdown and InCombatLockdown() then return end
+        if _G.KillOnSight_Util:IsCombatBlocked() then return end
         if self._heightRetryTicker then
           self._heightRetryTicker:Cancel()
           self._heightRetryTicker = nil
@@ -821,6 +736,19 @@ function Nearby:AutoFitHeight(visibleCount)
   if desired > maxRows then desired = maxRows end
   if desired > cap then desired = cap end
 
+  local targetRows = desired
+
+  -- Combat lockdown can prevent resizing the Nearby frame.  Keep the
+  -- rendered row count within the *actual* frame height until the queued
+  -- resize is applied, so new players never draw below the window.
+  local inCombat = _G.KillOnSight_Util:IsCombatBlocked()
+  if inCombat and self.frame.GetHeight then
+    local currentHeight = self.frame:GetHeight() or 0
+    local baseHeight = minimal and 14 or 44
+    local fitting = math.floor((currentHeight - baseHeight) / 22)
+    if fitting < 1 then fitting = 1 end
+    if desired > fitting then desired = fitting end
+  end
   self.visibleRows = desired
 
   -- Keep existing layout feel:
@@ -830,7 +758,13 @@ function Nearby:AutoFitHeight(visibleCount)
   local h = base + (desired * 22)
   if h < 60 then h = 60 end
 
-  self:_SetFrameHeightSafe(h)
+  if inCombat then
+    local fullHeight = base + (targetRows * 22)
+    if fullHeight < 60 then fullHeight = 60 end
+    self:_SetFrameHeightSafe(fullHeight)
+  else
+    self:_SetFrameHeightSafe(h)
+  end
 end
 
 function Nearby:SetMinimized(mini)
@@ -855,11 +789,11 @@ function Nearby:ApplyMinimalMode()
   if not DB then return end
   local prof = DB:GetProfile()
 
-  if InCombatLockdown and InCombatLockdown() then
+  if _G.KillOnSight_Util:IsCombatBlocked() then
     self._pendingMinimal = true
     if not self._combatRetryTicker and C_Timer and C_Timer.NewTicker then
       self._combatRetryTicker = C_Timer.NewTicker(1, function()
-        if InCombatLockdown and InCombatLockdown() then return end
+        if _G.KillOnSight_Util:IsCombatBlocked() then return end
         if self._combatRetryTicker then
           self._combatRetryTicker:Cancel()
           self._combatRetryTicker = nil
@@ -1023,7 +957,7 @@ function Nearby:AlertNewEnemy(e)
   -- NOTE: We *must not* rely on (t == Lk.KOS) if locale keys are missing (nil), so we guard with t.
   local isKoS = false
   if t then
-    if (Lk and Lk.KOS and t == Lk.KOS) or (Lk and Lk.GUILD_KOS and t == Lk.GUILD_KOS) or t == "KoS" or t == "Guild-KoS" then
+    if (Lk and Lk.KOS and t == Lk.KOS) or (Lk and Lk.GUILD_KOS and t == Lk.GUILD_KOS) or t == "KoS" or t == "Guild-KoS" or (t == "Bounty" and _G.KillOnSight_Bounty:AlertsEnabled()) then
       isKoS = true
     end
   end
@@ -1031,8 +965,9 @@ function Nearby:AlertNewEnemy(e)
   if isKoS then
     -- Mark strong alert as consumed for this presence so Notifier does not
     -- re-fire sound/flash while the player remains in the Nearby list.
-    local key = (e.name and e.name:lower()) or nil
-    if key then self.strongAlerted[key] = true end
+    local util = _G.KillOnSight_Util
+    local key = e.name and ((util and util:PlayerKey(e.fullName or e.name)) or e.name:lower())
+    if key then self.strongAlerted[self.nameToKey[key] or key] = true end
     if prof.enableSound ~= false then N:Sound() end
     if prof.enableScreenFlash ~= false then N:Flash() end
   else
@@ -1041,7 +976,7 @@ function Nearby:AlertNewEnemy(e)
     -- NOTE: Nearby sound is intentionally independent from the main KoS/Guild sound toggle.
     if prof.nearbySound ~= false then
       -- Play the bundled Nearby sound (addon folder name is KillOnSight).
-      PlaySoundFile("Interface\\AddOns\\KillOnSight\\Sounds\\detected-nearby.mp3", "Master")
+      KillOnSight_AlertAudio:Play("nearby")
     end
   end
 end
@@ -1053,7 +988,7 @@ function Nearby:ConsumeKoSGuildAnnouncement(name, listType)
   local Lk = KillOnSight_L
   local isKoS = false
   if listType then
-    if (Lk and Lk.KOS and listType == Lk.KOS) or (Lk and Lk.GUILD_KOS and listType == Lk.GUILD_KOS) or listType == "KoS" or listType == "Guild-KoS" then
+    if (Lk and Lk.KOS and listType == Lk.KOS) or (Lk and Lk.GUILD_KOS and listType == Lk.GUILD_KOS) or listType == "KoS" or listType == "Guild-KoS" or listType == "Bounty" then
       isKoS = true
     end
   end
@@ -1087,8 +1022,17 @@ end
 
 -- Freeze ordering while hovered or in combat (Spy-stable clickability).
 function Nearby:IsSortFrozen()
-  if self._sortFreezeHover then return true end
-  if InCombatLockdown and InCombatLockdown() then return true end
+  -- Keep clickable rows stable during combat or while the Nearby window is hovered.
+  if _G.KillOnSight_Util:IsCombatBlocked() then return true end
+  if self._sortFreezeHover == true then
+    -- OnLeave may be missed when rows are hidden/rebuilt under the cursor.
+    -- Never let a stale hover flag hold sorting after the mouse leaves.
+    if self.frame and self.frame.IsShown and self.frame:IsShown()
+        and MouseIsOver and MouseIsOver(self.frame) then
+      return true
+    end
+    self._sortFreezeHover = false
+  end
   return false
 end
 
@@ -1131,8 +1075,8 @@ function Nearby:GetSortedList()
       self._sortedMap[e] = true
     end
     table.sort(self._sortedList, function(a, b)
-      local aKoS = (a.kosType == L.KOS or a.kosType == L.GUILD_KOS)
-      local bKoS = (b.kosType == L.KOS or b.kosType == L.GUILD_KOS)
+      local aKoS = (a.kosType == L.KOS or a.kosType == L.GUILD_KOS or a.kosType == "Bounty")
+      local bKoS = (b.kosType == L.KOS or b.kosType == L.GUILD_KOS or b.kosType == "Bounty")
       local aPri = (aKoS and 0 or 2) + ((a.state == "inactive") and 1 or 0)
       local bPri = (bKoS and 0 or 2) + ((b.state == "inactive") and 1 or 0)
       if aPri ~= bPri then return aPri < bPri end
@@ -1143,10 +1087,22 @@ function Nearby:GetSortedList()
       return (a.order or 0) > (b.order or 0)
     end)
     self._sortedDirty = false
+    if self.debugNearbySort and print then
+      print("KoS Nearby: sorted", #self._sortedList, "entries")
+    end
   elseif frozen and self._sortedDirty then
     -- Sorting is frozen (combat / hover): keep existing order stable, but
     -- ensure newly added entries appear immediately by appending any missing
     -- ones to the end. We'll rebuild+sort properly once unfrozen.
+    -- Prune expired entries even while order is frozen; otherwise ghost rows remain.
+    for i = #self._sortedList, 1, -1 do
+      local cached = self._sortedList[i]
+      local key = cached and (cached.guid and self.guidToKey[cached.guid] or self.nameToKey[cached._lowerName])
+      if not key or self.entries[key] ~= cached then
+        self._sortedMap[cached] = nil
+        table.remove(self._sortedList, i)
+      end
+    end
     for _, e in pairs(self.entries) do
       if not self._sortedMap[e] then
         self._sortedList[#self._sortedList + 1] = e
@@ -1171,18 +1127,19 @@ function Nearby:ScheduleRefresh(immediate)
   end
 
   local delay
-  if immediate then
-    delay = 0
-  else
-    delay = math.max(0, earliest - now)
-  end
+  -- Even urgent event updates obey the redraw cap. A zero-delay timer is
+  -- still used when the cap has elapsed, so fresh sightings appear promptly.
+  delay = math.max(0, earliest - now)
 
   -- Set next allowed refresh time.
-  self._nextAllowedRefresh = now + interval
+  self._nextAllowedRefresh = now + delay + interval
 
   self._refreshTimer = C_Timer.NewTimer(delay, function()
     self._refreshTimer = nil
-    if self.Refresh then pcall(function() self:Refresh() end) end
+    if self.Refresh then
+      local ok, err = pcall(self.Refresh, self)
+      if not ok and geterrorhandler then geterrorhandler()(err) end
+    end
   end)
 end
 
@@ -1208,12 +1165,14 @@ function Nearby:_ApplyRowWidths(frameWidth)
   end
 end
 
-function Nearby:_SetWidthTarget(target)
+function Nearby:_SetWidthTarget(target, immediate)
   if not (self.frame and self.frame.SetWidth) then return end
 
   local DB = GetDB()
   local prof = DB and DB:GetProfile() or {}
-  local minW = prof.nearbyMinWidth or 216
+  -- The original frame width is only the startup size. Keep a modest floor
+  -- for the row icon and padding, but allow short visible names to shrink it.
+  local minW = prof.nearbyMinWidth or 120
   local maxW = prof.nearbyMaxWidth or 450
 
   target = Clamp(target or minW, minW, maxW)
@@ -1221,8 +1180,14 @@ function Nearby:_SetWidthTarget(target)
 
 
   -- In combat on Retail/BGs, SetWidth can be protected/taint; defer to PLAYER_REGEN_ENABLED.
-  if InCombatLockdown and InCombatLockdown() then
+  if _G.KillOnSight_Util:IsCombatBlocked() then
     self._widthTarget = target
+    SafeSetWidth(self, target)
+    return
+  end
+  if immediate then
+    self._widthAnimating = false
+    self.frame:SetScript("OnUpdate", nil)
     SafeSetWidth(self, target)
     return
   end
@@ -1245,7 +1210,7 @@ function Nearby:_SetWidthTarget(target)
     local cur = self.frame:GetWidth() or 0
     local goal = self._widthTarget
     local diff = goal - cur
-    if InCombatLockdown and InCombatLockdown() then
+    if _G.KillOnSight_Util:IsCombatBlocked() then
       -- Stop animating in combat; width will be applied once combat ends.
       self._widthAnimating = false
       self.frame:SetScript("OnUpdate", nil)
@@ -1266,7 +1231,7 @@ function Nearby:_SetWidthTarget(target)
   end)
 end
 
-function Nearby:UpdateDynamicWidth()
+function Nearby:UpdateDynamicWidth(immediate)
   if not (self.frame and self.frame.IsShown and self.frame:IsShown()) then return end
 
   local DB = GetDB()
@@ -1294,12 +1259,20 @@ function Nearby:UpdateDynamicWidth()
 
   -- Text padding: left inset (18) + right inset (10) + frame padding (24)
   local desired = math.floor(maxText + 18 + 10 + 24 + 0.5)
-  self:_SetWidthTarget(desired)
+  self:_SetWidthTarget(desired, immediate == true)
 end
 
-local function RowLabel(e, tNow)
+local function RowLabel(e, tNow, showLastNames)
   local c = ClassColorHex(e.class)
   local lvl = (e.level and e.level > 0) and tostring(e.level) or "??"
+  local displayName = e.name or ""
+
+  -- WoW Forever character names are stored and targeted as "First Last".
+  -- This setting changes only the label drawn in Nearby; e.name/fullName stay
+  -- untouched for persistence, matching, announcements and target clicks.
+  if showLastNames == false then
+    displayName = displayName:match("^[^-]+") or displayName
+  end
 
   -- Hidden (stealth/prowl/vanish) is a state separate from KoS/Guild tagging.
   -- We render it as a small icon inline with the text to avoid overlapping
@@ -1317,12 +1290,15 @@ local function RowLabel(e, tNow)
     if isGuild then tag = " |cffffd000[Guild]|r" end
   end
 
+  if e.kosType == "Bounty" then tag = tag .. " |cffb478ff["..T("Bounty").."]|r" end
+  if e.honored then tag = tag .. " |cff33dd66[" .. L.UI_HON_TAG .. "]|r" end
+
   -- Zone text intentionally suppressed
   local zone = ""
 
   local line = ("%s%s|r |cffbbbbbbLv%s|r%s%s"):format(
     c,
-    e.name,
+    displayName,
     lvl,
     tag,
     zone
@@ -1376,65 +1352,112 @@ local function EnsureMenu(self)
   self.menu = CreateFrame("Frame", "KillOnSight_NearbyMenu", UIParent, "UIDropDownMenuTemplate")
 end
 
--- NOTE (Retail): AddOns cannot copy text to the OS clipboard programmatically.
--- Instead we show a small edit box with the text selected so the user can press Ctrl+C.
-local function EnsureCopyBox(self)
-  if self._copyBox then return end
+local function ReportClassLocalized(classFile)
+  if not classFile then return nil end
+  if LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[classFile] then
+    return LOCALIZED_CLASS_NAMES_MALE[classFile]
+  end
+  return classFile
+end
 
-  local f = CreateFrame("Frame", "KillOnSight_CopyBox", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  f:SetFrameStrata("TOOLTIP")
-  f:SetSize(360, 60)
-  f:SetPoint("CENTER")
-  f:Hide()
-  f:SetClampedToScreen(true)
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function() f:StartMoving() end)
-  f:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+-- Approximate coordinates for the announce message. Like Spy, this favors the
+-- coordinates captured when the target was first spotted (see Nearby:Seen);
+-- if an entry has none (e.g. wasn't created through nameplate detection),
+-- fall back to our current position as a proxy.
+local function ReportGetPlayerCoords()
+  if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then
+    return nil
+  end
+  local mapID = C_Map.GetBestMapForUnit("player")
+  if not mapID then return nil end
+  local pos = C_Map.GetPlayerMapPosition(mapID, "player")
+  if not pos then return nil end
+  local x, y = pos:GetXY()
+  if not x or not y then return nil end
+  return math.floor(x * 100), math.floor(y * 100)
+end
 
-  if f.SetBackdrop then
-    f:SetBackdrop({
-      bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-      edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-      tile = true,
-      tileSize = 32,
-      edgeSize = 16,
-      insets = { left = 4, right = 4, top = 4, bottom = 4 },
-    })
+local function ReportGetAnnounceCoords(e)
+  if e and e.mapX and e.mapY then
+    return math.floor(e.mapX * 100), math.floor(e.mapY * 100)
+  end
+  return ReportGetPlayerCoords()
+end
+
+local function ReportBuildAnnounceMessage(e)
+  if not e then return "" end
+  local parts = {}
+
+  if e.kosType == L.KOS then
+    parts[#parts+1] = "[" .. L.KOS .. "]"
+  elseif e.kosType == L.GUILD_KOS then
+    parts[#parts+1] = "[" .. L.GUILD_KOS .. "]"
   end
 
-  local title = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-  title:SetPoint("TOP", 0, -8)
-  title:SetText(L.UI_COPY_NAME_TITLE or "Copy Name")
+  parts[#parts+1] = e.name or "?"
 
-  local hint = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  hint:SetPoint("BOTTOM", 0, 8)
-  hint:SetText(L.UI_COPY_NAME_HINT or "Press Ctrl+C to copy")
+  local details = {}
+  local lvl = (e.level and e.level > 0) and tostring(e.level) or "??"
+  details[#details+1] = "Lv" .. lvl
+  local className = ReportClassLocalized(e.class)
+  if className then details[#details+1] = className end
+  parts[#parts+1] = "- " .. table.concat(details, " ")
 
-  local eb = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-  eb:SetAutoFocus(true)
-  eb:SetSize(320, 24)
-  eb:SetPoint("CENTER", 0, -2)
-  eb:SetScript("OnEscapePressed", function() f:Hide() end)
-  eb:SetScript("OnEnterPressed", function() f:Hide() end)
-  eb:SetScript("OnEditFocusLost", function() f:Hide() end)
-  eb:SetScript("OnTextChanged", function() eb:HighlightText() end)
+  if e.guild and e.guild ~= "" then
+    parts[#parts+1] = "<" .. e.guild .. ">"
+  end
 
-  f.editBox = eb
+  if e.zone and e.zone ~= "" then
+    parts[#parts+1] = "- " .. e.zone
+  end
 
-  self._copyBox = f
+  local x, y = ReportGetAnnounceCoords(e)
+  if x and y then
+    parts[#parts+1] = "(" .. x .. "," .. y .. ")"
+  end
+
+  return table.concat(parts, " ")
 end
 
-local function ShowCopyBox(self, text)
-  EnsureCopyBox(self)
-  local f = self._copyBox
-  if not f or not f.editBox then return end
-  f:Show()
-  f.editBox:SetText(text or "")
-  f.editBox:HighlightText()
-  f.editBox:SetFocus()
+-- The "LocalDefense" channel is an automatic Blizzard channel named
+-- "LocalDefense - <Zone>". You have to already be in range/joined to it for
+-- GetChannelName to resolve an index, same as Spy relies on.
+local function ReportGetLocalDefenseChannelIndex()
+  local zone = (GetZoneText and GetZoneText()) or ""
+  if zone == "" then return nil end
+  local idx = GetChannelName("LocalDefense - " .. zone)
+  if idx and idx > 0 then return idx end
+  return nil
 end
+
+-- Chat messages are prepared for the player to send manually.
+-- Direct SendChatMessage from addon code can be blocked by Retail clients.
+local function ReportAnnounceTarget(e, channel)
+  if not e then return end
+  local msg = ReportBuildAnnounceMessage(e)
+  if msg == "" then return end
+
+  local prefix
+  if channel == "SAY" then
+    prefix = "/s "
+  elseif channel == "PARTY" and GetNumGroupMembers() > 0 and not IsInRaid() then
+    prefix = "/p "
+  elseif channel == "RAID" and IsInRaid() then
+    prefix = "/raid "
+  elseif channel == "GUILD" and IsInGuild() then
+    prefix = "/g "
+  elseif channel == "LOCAL" then
+    local idx = ReportGetLocalDefenseChannelIndex()
+    if idx then prefix = "/" .. tostring(idx) .. " " end
+  end
+
+  if prefix and ChatFrame_OpenChat then
+    ChatFrame_OpenChat(prefix .. msg)
+  end
+end
+
+local ANNOUNCE_MENU_KEY = "KOS_ANNOUNCE"
+
 
 local function ShowMenuFor(self, e)
   if not e then return end
@@ -1442,13 +1465,18 @@ local function ShowMenuFor(self, e)
   if not DB then return end
   EnsureMenu(self)
 
-  local has = (DB.LookupPlayer and DB:LookupPlayer(e.name)) and true or false
+  local playerName = e.fullName or e.name
+  local has = (DB.LookupPlayer and DB:LookupPlayer(playerName)) and true or false
+  local honored = DB.LookupHonor and DB:LookupHonor(playerName) ~= nil
   local menu = {
     { text = e.name, isTitle = true, notCheckable = true },
-    { text = L.UI_COPY_NAME or "Copy Name", notCheckable = true, func = function()
-        ShowCopyBox(self, e.name)
+    { text = L.UI_ANNOUNCE or "Announce", notCheckable = true, hasArrow = true, value = ANNOUNCE_MENU_KEY },
+    { text = L.UI_SHARE or "Share", notCheckable = true, func = function()
+        local share = _G.KillOnSight_Share
+        if share and share.Open then share:Open("KOS", { playerName }) end
       end
     },
+    { text = T("Place Bounty"), notCheckable = true, func = function() _G.KillOnSight_Bounty:Open(playerName) end },
     { text = L.UI_ADD_KOS, notCheckable = true, disabled = has, func = function()
         DB:AddPlayer(e.name)
         e.kosType = L.KOS
@@ -1463,6 +1491,38 @@ local function ShowMenuFor(self, e)
         self:ScheduleRefresh(true)
       end
     },
+    { text = (L.UI_ADD_GUILD_KOS or "Add Guild to KoS"), notCheckable = true,
+      disabled = not (type(e.guild) == "string" and e.guild ~= "") or (DB.HasGuild and DB:HasGuild(e.guild)),
+      func = function()
+        if type(e.guild) ~= "string" or e.guild == "" or not DB.AddGuild then return end
+        if DB.HasGuild and DB:HasGuild(e.guild) then return end
+        DB:AddGuild(e.guild, L.GUILD_KOS)
+        self:MarkSortedDirty()
+        self:ScheduleRefresh(true)
+        if _G.KillOnSight_GUI then _G.KillOnSight_GUI:RefreshAll() end
+      end },
+    { text = (L.UI_REMOVE_GUILD_KOS or "Remove Guild from KoS"), notCheckable = true,
+      disabled = not (type(e.guild) == "string" and e.guild ~= "" and DB.HasGuild and DB:HasGuild(e.guild)),
+      func = function()
+        if type(e.guild) ~= "string" or e.guild == "" or not DB.RemoveGuild then return end
+        DB:RemoveGuild(e.guild)
+        self:MarkSortedDirty()
+        self:ScheduleRefresh(true)
+        if _G.KillOnSight_GUI then _G.KillOnSight_GUI:RefreshAll() end
+      end },
+    { text = (L.UI_ADD_HONOR), notCheckable = true, disabled = honored, func = function()
+        DB:AddHonor(playerName, e.class)
+        e.honored = true
+        if e.kosType == L.GUILD_KOS then e.kosType = nil end
+        self:ScheduleRefresh(true)
+        if _G.KillOnSight_GUI then _G.KillOnSight_GUI:RefreshAll() end
+      end },
+    { text = (L.UI_REMOVE_HONOR), notCheckable = true, disabled = not honored, func = function()
+        DB:RemoveHonor(playerName)
+        e.honored = false
+        self:ScheduleRefresh(true)
+        if _G.KillOnSight_GUI then _G.KillOnSight_GUI:RefreshAll() end
+      end },
     { text = L.UI_CLEAR_NEARBY, notCheckable = true, func = function()
         self:ClearAll({ keepShown = true, rescan = true, immediate = true })
       end
@@ -1470,9 +1530,22 @@ local function ShowMenuFor(self, e)
     { text = CLOSE, notCheckable = true },
   }
 
+  local announceMenu = {
+    { text = L.UI_ANNOUNCE_SAY or "Say", notCheckable = true, func = function() ReportAnnounceTarget(e, "SAY") end },
+    { text = L.UI_ANNOUNCE_PARTY or "Party", notCheckable = true,
+      disabled = not (GetNumGroupMembers() > 0 and not IsInRaid()),
+      func = function() ReportAnnounceTarget(e, "PARTY") end },
+    { text = L.UI_ANNOUNCE_RAID or "Raid", notCheckable = true,
+      disabled = not IsInRaid(), func = function() ReportAnnounceTarget(e, "RAID") end },
+    { text = L.UI_ANNOUNCE_GUILD or "Guild", notCheckable = true,
+      disabled = not IsInGuild(), func = function() ReportAnnounceTarget(e, "GUILD") end },
+    { text = L.UI_ANNOUNCE_LOCAL or "LocalDefense", notCheckable = true,
+      disabled = not ReportGetLocalDefenseChannelIndex(),
+      func = function() ReportAnnounceTarget(e, "LOCAL") end },
+  }
+
   if EasyMenu then
-    EasyMenu(menu, self.menu, "cursor", 0, 0, "MENU")
-    return
+    -- Use the shared dropdown initializer below so the Announce submenu works.
   end
 
   if not (UIDropDownMenu_Initialize and UIDropDownMenu_AddButton and UIDropDownMenu_CreateInfo and ToggleDropDownMenu) then
@@ -1480,14 +1553,24 @@ local function ShowMenuFor(self, e)
   end
 
   UIDropDownMenu_Initialize(self.menu, function(_, level)
-    if level ~= 1 then return end
-    for _, item in ipairs(menu) do
+    local items
+    if level == 1 then
+      items = menu
+    elseif level == 2 and UIDROPDOWNMENU_MENU_VALUE == ANNOUNCE_MENU_KEY then
+      items = announceMenu
+    else
+      return
+    end
+    for _, item in ipairs(items) do
       local info = UIDropDownMenu_CreateInfo()
       info.text = item.text
       info.isTitle = item.isTitle
       info.notCheckable = item.notCheckable
       info.disabled = item.disabled
       info.func = item.func
+      info.hasArrow = item.hasArrow
+      info.value = item.value
+      info.keepShownOnClick = false
       UIDropDownMenu_AddButton(info, level)
     end
   end, "MENU")
@@ -1496,6 +1579,20 @@ end
 
 
 local function UpdateScroll(self)
+  -- Secure macro attributes cannot be changed during combat. Freeze the row
+  -- bindings and labels together so expiry or scrolling cannot make a row
+  -- display one player while its click action still targets another.
+  if _G.KillOnSight_Util:IsCombatBlocked() then
+    if not self._combatRowsRefreshQueued then
+      self._combatRowsRefreshQueued = true
+      self:_RunOrDefer(function()
+        self._combatRowsRefreshQueued = false
+        UpdateScroll(self)
+      end)
+    end
+    return
+  end
+
   local list = self:GetSortedList()
   local total = #list
   local offset = FauxScrollFrame_GetOffset(self.scroll)
@@ -1506,6 +1603,11 @@ local function UpdateScroll(self)
     self.countFS:SetText(string.format(L.UI_NEARBY_COUNT, total))
   end
 
+  -- Read the active profile before composing row labels. Besides controlling
+  -- icons, this carries display-only Nearby preferences into every row.
+  local DB = GetDB()
+  local prof = DB and DB:GetProfile()
+
   for i = 1, visible do
     local idx = offset + i
     local row = self.rows[i]
@@ -1514,7 +1616,7 @@ local function UpdateScroll(self)
 
     if e then      -- Secure targeting: cannot update macro attributes in combat.
       if row.SetAttribute then
-        if not (InCombatLockdown and InCombatLockdown()) then
+        if not (_G.KillOnSight_Util:IsCombatBlocked()) then
           local tname = BuildTargetName(e)
           pcall(function()
             row:SetAttribute("type1", "macro")
@@ -1530,7 +1632,7 @@ local function UpdateScroll(self)
         end
       end
 
-      local label = RowLabel(e, tNow)
+      local label = RowLabel(e, tNow, not (prof and prof.nearbyShowLastNames == false))
       ApplyRowNameFontForText(self, row, label)
       row.text:SetText(label)
 
@@ -1539,9 +1641,6 @@ local function UpdateScroll(self)
         row._desiredTextWidth = row.text:GetStringWidth() or 0
       end
 
-
-      local DB = GetDB()
-      local prof = DB and DB:GetProfile()
 
       -- Row icons (class + skull for KoS/Guild)
       if prof and prof.nearbyRowIcons ~= false and row.icon then
@@ -1554,7 +1653,19 @@ local function UpdateScroll(self)
           row.icon:Hide()
         end
         if row.skull then
-          row.skull:SetShown(e.kosType == L.KOS or e.kosType == L.GUILD_KOS)
+          if e.honored then
+            row.skull:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Elite")
+            row.skull:SetTexCoord(0, 1, 0, 1)
+            row.skull:SetVertexColor(0.15, 1, 0.25, 1)
+            row.skull:SetSize(17, 17)
+            row.skull:Show()
+          else
+            row.skull:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+            row.skull:SetTexCoord(0.75,1.0,0.25,0.5)
+            if e.kosType == "Bounty" then row.skull:SetVertexColor(0.7,0.45,1,1) else row.skull:SetVertexColor(1, 1, 1, 1) end
+            row.skull:SetSize(13, 14)
+            row.skull:SetShown(e.kosType == L.KOS or e.kosType == L.GUILD_KOS or e.kosType == "Bounty")
+          end
         end
       else
         if row.icon then row.icon:Hide() end
@@ -1578,7 +1689,7 @@ local function UpdateScroll(self)
       SafeEnableMouse(row, false)
       if row.icon then row.icon:Hide() end
       if row.skull then row.skull:Hide() end
-      if row.SetAttribute and not (InCombatLockdown and InCombatLockdown()) then
+      if row.SetAttribute and not (_G.KillOnSight_Util:IsCombatBlocked()) then
         row:SetAttribute("macrotext1", nil)
         row:SetAttribute("macrotext", nil)
         row:SetAttribute("type1", nil)
@@ -1597,7 +1708,7 @@ local function UpdateScroll(self)
       SafeEnableMouse(row, false)
       if row.icon then row.icon:Hide() end
       if row.skull then row.skull:Hide() end
-      if row.SetAttribute and not (InCombatLockdown and InCombatLockdown()) then
+      if row.SetAttribute and not (_G.KillOnSight_Util:IsCombatBlocked()) then
         row:SetAttribute("type1", nil)
         row:SetAttribute("macrotext1", nil)
         row:SetAttribute("macrotext", nil)
@@ -1652,7 +1763,6 @@ function Nearby:Create()
   -- Header bar
   local header = CreateFrame("Frame", nil, f, "BackdropTemplate")
   self.headerFrame = header
-  self.headerFrame = header
   header:SetHeight(18)
   header:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
   header:SetBackdropColor(1,1,1,0.06)
@@ -1687,15 +1797,12 @@ function Nearby:Create()
     UpdateScroll(self)
   end)
 
-  -- Freeze ordering while hovered so rows don't shift under the mouse (Spy-stable).
+  -- Only hovering this Nearby frame freezes ordering; world-unit mouseover does not.
   f:SetScript("OnEnter", function()
-    self._sortFreezeHover = true
+    self:SetHoverFreeze(true)
   end)
   f:SetScript("OnLeave", function()
-    self._sortFreezeHover = false
-    if self._sortedDirty then
-      self:ScheduleRefresh(true)
-    end
+    self:SetHoverFreeze(false)
   end)
 
   -- Rows
@@ -1719,7 +1826,7 @@ function Nearby:Create()
       if btn ~= "LeftButton" then return end
 
       -- Spy behavior: only set secure macro attributes out of combat.
-      if InCombatLockdown and InCombatLockdown() then return end
+      if _G.KillOnSight_Util:IsCombatBlocked() then return end
 
       -- Modifiers are handled elsewhere in KoS; keep targeting on plain left-click.
       if (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown()) then
@@ -1780,7 +1887,7 @@ function Nearby:Create()
       self._tooltipGuid = e.guid
 
       -- If spec is not known yet, try to request inspect for the unit currently under mouse/target/focus.
-      if (not e.spec or e.spec == "") and e.guid and not InCombatLockdown() then
+      if (not e.spec or e.spec == "") and e.guid and not _G.KillOnSight_Util:IsCombatBlocked() then
         local unit = nil
         if UnitGUID then
           if UnitExists and UnitExists("mouseover") and UnitGUID("mouseover") == e.guid then unit = "mouseover"
@@ -1931,6 +2038,18 @@ function Nearby:Create()
         if UnitGUID and UnitExists and UnitExists("target") then
           local guid = UnitGUID("target")
           TryQueueForGuid(guid, "target")
+          if IsRegionalUniqueNamesEnabled() then
+            local ok, validGuid = pcall(_ValidPlayerGUID, guid)
+            local key = ok and validGuid and Nearby.guidToKey[validGuid]
+            local e = key and Nearby.entries[key]
+            local full = e and GetForeverFullUnitName("target")
+            if full and full ~= e.name then
+              e.name = full
+              e.fullName = full
+              e.realm = nil
+              Nearby:ScheduleRefresh(true)
+            end
+          end
         end
       elseif event == "UPDATE_MOUSEOVER_UNIT" then
         if UnitGUID and UnitExists and UnitExists("mouseover") then
@@ -1967,14 +2086,14 @@ end
 
 function Nearby:RescanVisibleUnits()
   local Detector = _G.KillOnSight_Detector
-  if not (Detector and Detector.CheckUnit) then return end
+  if not (Detector and Detector.ObserveUnit) then return end
 
   -- Prefer explicit unit tokens first.
   local tokens = { "target", "mouseover", "focus" }
   for i = 1, #tokens do
     local u = tokens[i]
     if UnitExists and UnitExists(u) then
-      pcall(function() Detector:CheckUnit(u, true) end)
+      pcall(function() Detector:ObserveUnit(u, true, "explicit_rescan") end)
     end
   end
 
@@ -1986,7 +2105,7 @@ function Nearby:RescanVisibleUnits()
         local plate = plates[i]
         local unit = plate and (plate.namePlateUnitToken or (plate.unitFrame and plate.unitFrame.unit))
         if unit and UnitExists and UnitExists(unit) then
-          pcall(function() Detector:CheckUnit(unit, true) end)
+          pcall(function() Detector:ObserveUnit(unit, true, "explicit_rescan") end)
         end
       end
     end
@@ -1997,7 +2116,7 @@ function Nearby:RescanVisibleUnits()
     for i = 1, 40 do
       local u = "nameplate" .. i
       if UnitExists(u) then
-        pcall(function() Detector:CheckUnit(u, true) end)
+        pcall(function() Detector:ObserveUnit(u, true, "explicit_rescan") end)
       end
     end
   end
@@ -2034,6 +2153,7 @@ function Nearby:ClearAll(opts)
     wipe(self._sortedList)
   end
   self._sortedDirty = true
+  if self._sortedMap then wipe(self._sortedMap) end
   -- Hide immediately in sanctuary mode unless caller requests otherwise.
   if self.frame and not opts.keepShown then
     SafeSetShown(self.frame, false)
@@ -2063,15 +2183,34 @@ function Nearby:HandleSanctuaryChange()
   end
 end
 
+function Nearby:HasBountyPresence(name)
+  local key=(_G.KillOnSight_Util and _G.KillOnSight_Util:PlayerKey(name))
+  local e=key and self.entries[self.nameToKey[key] or key]
+  return e and e.kosType=="Bounty"
+end
+
+function Nearby:RefreshBountyTags()
+  local DB=GetDB(); if not DB or not self.entries then return end
+  local dirty=false
+  for _,e in pairs(self.entries) do
+    local newType=ComputeKoSTypeForEntry(e,DB)
+    if newType~=e.kosType then e.kosType=newType; dirty=true end
+  end
+  if dirty then self:MarkSortedDirty(); self:ScheduleRefresh(true) end
+end
+
 function Nearby:OnListChanged(kind, keyLower)
   if not self.entries or not keyLower then return end
   local DB = GetDB()
   if not DB then return end
 
+  local util = _G.KillOnSight_Util
+  local canonical = function(n) return n and ((util and util:PlayerKey(n)) or n:lower()) end
+  local changedKey = canonical(keyLower)
   local dirty = false
   for _, e in pairs(self.entries) do
     if kind == "P" then
-      if (e._lowerName and e._lowerName == keyLower) or (e.name and e.name:lower() == keyLower) then
+      if canonical(e._lowerName) == changedKey or canonical(e.name) == changedKey or canonical(e.fullName) == changedKey then
         local newType = ComputeKoSTypeForEntry(e, DB)
         if e.kosType ~= newType then
           e.kosType = newType
@@ -2089,6 +2228,15 @@ function Nearby:OnListChanged(kind, keyLower)
     end
   end
 
+  if kind == "H" then
+    for _, e in pairs(self.entries) do
+      if canonical(e.fullName) == changedKey or canonical(e.name) == changedKey then
+        e.honored = IsHonored(e, DB)
+        e.kosType = ComputeKoSTypeForEntry(e, DB)
+        dirty = true
+      end
+    end
+  end
   if dirty then
     self:MarkSortedDirty()
     self:ScheduleRefresh(true)
@@ -2120,6 +2268,7 @@ function Nearby:_EnsureInspect()
     lastUnit = {},     -- guid -> last known unit token
     specCache = {},    -- guid -> { spec = "Fury", ts = GetTime() }
     backoff = {},      -- guid -> retryAt (GetTime)
+    tooltipProbeAt = {}, -- guid -> last tooltip specialization probe time
   }
   -- Retail: drive the inspect queue even when INSPECT_READY never fires.
   -- Without a heartbeat, a single stuck inspect can leave entries showing "Inspecting..." forever.
@@ -2132,6 +2281,26 @@ function Nearby:_EnsureInspect()
       acc = 0
       if not self._inspectMgr then return end
       local mgr = self._inspectMgr
+      -- Sweep expired inspection metadata periodically, even when a GUID is never revisited.
+      local now = (GetTime and GetTime()) or 0
+      if now - (mgr.lastCacheSweep or 0) >= 60 then
+        mgr.lastCacheSweep = now
+        for guid, entry in pairs(mgr.specCache) do
+          if now - (entry.ts or 0) > 3600 then mgr.specCache[guid] = nil end
+        end
+        for guid, untilAt in pairs(mgr.backoff) do
+          if untilAt < now then mgr.backoff[guid] = nil end
+        end
+        if mgr.tooltipProbeAt then
+          for guid, at in pairs(mgr.tooltipProbeAt) do
+            if now - at > 60 then mgr.tooltipProbeAt[guid] = nil end
+          end
+        end
+        -- lastUnit is a hint, not a permanent GUID registry.
+        for guid, unit in pairs(mgr.lastUnit) do
+          if not (self.guidToKey and self.guidToKey[guid]) then mgr.lastUnit[guid] = nil end
+        end
+      end
       if _InspectEnabled() and (mgr.pending or (mgr.queue and #mgr.queue > 0)) then
         self:_ProcessInspectQueue()
       end
@@ -2166,6 +2335,7 @@ function Nearby:_SpecCacheSet(guid, specName)
   self._inspectMgr.specCache[guid] = { spec = specName, ts = _Now() }
   -- Clear any backoff on success
   self._inspectMgr.backoff[guid] = nil
+  self._inspectMgr.tooltipProbeAt[guid] = nil
 end
 
 function Nearby:_InspectBackoffActive(guid)
@@ -2336,7 +2506,7 @@ function Nearby:_RequestSpecForGuid(guid, unit)
   end
 
   if self:_InspectBackoffActive(guid) then return end
-  if InCombatLockdown and InCombatLockdown() then return end
+  if _G.KillOnSight_Util:IsCombatBlocked() then return end
 
   -- Resolve/refresh unit token if not provided.
   if (not unit or unit == "") then
@@ -2364,7 +2534,15 @@ function Nearby:_RequestSpecForGuid(guid, unit)
   end
 
   -- War Mode friendly: Blizzard tooltips often include spec even when NotifyInspect is blocked.
-  local tipSpec = self:_TryResolveSpecFromTooltip(unit)
+  -- Tooltip scanning can be expensive on repeated mouseover events. Avoid
+  -- rescanning an unchanged unresolved GUID many times per second.
+  local probeNow = _Now()
+  local lastProbe = self._inspectMgr.tooltipProbeAt[guid]
+  local tipSpec = nil
+  if not lastProbe or (probeNow - lastProbe) >= 1.0 then
+    self._inspectMgr.tooltipProbeAt[guid] = probeNow
+    tipSpec = self:_TryResolveSpecFromTooltip(unit)
+  end
   if tipSpec and tipSpec ~= "" then
     self:_SpecCacheSet(guid, tipSpec)
     local key = self.guidToKey and self.guidToKey[guid]
@@ -2428,7 +2606,7 @@ function Nearby:_ProcessInspectQueue()
       mgr.pending = nil
     end
   end
-  if InCombatLockdown and InCombatLockdown() then return end
+  if _G.KillOnSight_Util:IsCombatBlocked() then return end
 
   local now = _Now()
   if (now - (mgr.lastAt or 0)) < INSPECT_THROTTLE then return end
@@ -2560,7 +2738,7 @@ end
 
 -- =============================================
 
-function Nearby:Seen(name, classFile, guild, kosType, level, guid, unit)
+function Nearby:Seen(name, classFile, guild, kosType, level, guid, unit, statsMetadataHandled)
   if not name or name == "" then return end
   if not self.frame then self:Create() end
 
@@ -2591,14 +2769,21 @@ function Nearby:Seen(name, classFile, guild, kosType, level, guid, unit)
 
   local now = Now()
   local ttl = ACTIVE_TTL -- seconds to keep a player in the list since last sighting
-  local rawName = name
-  local normName = NormalizeName(name) or name
+  local rawName = _G.KillOnSight_Identity:UnitPlayerName(unit) or name
+  local normName = NormalizeName(rawName)
+  if not normName or not normName:find("-",1,true) then return end
   local lowerName = tostring(normName):lower()
-
-  local playerGuid = guid and tostring(guid) or nil
-  if playerGuid and not playerGuid:match("^Player%-") then
-    playerGuid = nil
+  -- Resolve the same identity before choosing a Nearby key. Otherwise a
+  -- first-name sighting and a later full-name sighting become two rows.
+  if IsRegionalUniqueNamesEnabled() then
+    local full = GetForeverFullUnitName(unit)
+    if full and full:find(" ", 1, true) then
+      normName = NormalizeName(full) or full
+      lowerName = normName:lower()
+    end
   end
+
+  local playerGuid = _ValidPlayerGUID(guid)
 
   local key
   if playerGuid and self.guidToKey[playerGuid] then
@@ -2607,7 +2792,7 @@ function Nearby:Seen(name, classFile, guild, kosType, level, guid, unit)
     local existingKey = self.nameToKey[lowerName]
     if existingKey and existingKey ~= playerGuid then
       local old = self.entries[existingKey]
-      if old then
+      if old and not old.guid then
         -- Migrate a name-keyed entry to GUID-keyed once we learn the GUID.
         self.entries[playerGuid] = old
         self.entries[existingKey] = nil
@@ -2636,7 +2821,7 @@ function Nearby:Seen(name, classFile, guild, kosType, level, guid, unit)
 
   local e = self.entries[key]
   local wasState = e and e.state or nil
-  local wasKoS = e and (e.kosType == L.KOS or e.kosType == L.GUILD_KOS) or false
+  local wasKoS = e and (e.kosType == L.KOS or e.kosType == L.GUILD_KOS or e.kosType == "Bounty") or false
   local isNew = false
   if not e then
     self.orderCounter = (self.orderCounter or 0) + 1
@@ -2647,7 +2832,7 @@ function Nearby:Seen(name, classFile, guild, kosType, level, guid, unit)
 
   -- Spy-stable ordering: only mark sort dirty on structural/bucket changes (not every sighting).
   local wasInactive = (not isNew) and (e.state == "inactive")
-  local oldKoS = (e.kosType == L.KOS or e.kosType == L.GUILD_KOS)
+  local oldKoS = (e.kosType == L.KOS or e.kosType == L.GUILD_KOS or e.kosType == "Bounty")
 
   -- Update identity fields and maps (GUID-first).
   e.guid = playerGuid or e.guid
@@ -2657,17 +2842,53 @@ function Nearby:Seen(name, classFile, guild, kosType, level, guid, unit)
   end
   self.nameToKey[lowerName] = key
 
-  e.fullName = rawName or e.fullName
-  e.realm = ExtractRealm(rawName) or e.realm
-
-  -- If we have a live unit token, prefer UnitFullName for realm detection (titles/tooltip layout can hide it).
-  if unit and GetUnitFullNameSafe then
-    local fn, r = GetUnitFullNameSafe(unit)
-    if fn and r and r ~= "" then
-      e.fullName = fn .. "-" .. r
-      e.realm = r
+  e.fullName = normName or e.fullName
+  if IsRegionalUniqueNamesEnabled() then
+    -- Resolve the surname at sighting time, not later when the tooltip opens.
+    -- Stats may already know the surname before a live unit token is available.
+    local full = GetForeverFullUnitName(unit)
+    if not full then
+      local stats = DB.StatsGetPlayer and DB:StatsGetPlayer(normName)
+      if stats then
+        local first = stats.name or normName
+        local surname = stats.realm
+        if type(surname) == "string" and surname ~= "" then
+          full = first .. " " .. surname
+        elseif type(stats.fullName) == "string" and stats.fullName:find("%-") then
+          full = stats.fullName:gsub("%-", " ", 1)
+        end
+      end
     end
+    if full then
+      e.name = full
+      e.fullName = full
+      e.realm = nil
+    end
+  else
+    e.realm = ExtractRealm(rawName) or e.realm
   end
+
+  if IsRegionalUniqueNamesEnabled() and e.fullName then
+    local fullKey = e.fullName:lower()
+    local previousKey = self.nameToKey[fullKey]
+    if previousKey and previousKey ~= key and self.entries[previousKey] then
+      local old = self.entries[previousKey]
+      -- Keep the older insertion order and existing alert gates.
+      if (old.firstSeen or now) < (e.firstSeen or now) then
+        e.firstSeen, e.order = old.firstSeen, old.order
+      end
+      self.alerted[key] = self.alerted[key] or self.alerted[previousKey]
+      self.strongAlerted[key] = self.strongAlerted[key] or self.strongAlerted[previousKey]
+      self.announceAlerted[key] = self.announceAlerted[key] or self.announceAlerted[previousKey]
+      self.entries[previousKey] = nil
+      self.alerted[previousKey] = nil
+      self.strongAlerted[previousKey] = nil
+      self.announceAlerted[previousKey] = nil
+      self:MarkSortedDirty()
+    end
+    self.nameToKey[fullKey] = key
+  end
+
   e.class = NormalizeClass(classFile) or e.class
   e.guild = guild or e.guild
 
@@ -2677,7 +2898,7 @@ if unit and UnitFactionGroup then
   if fg and fg ~= "" then
     e.factionGroup = fg
     local DB = GetDB and GetDB()
-    if DB and DB.NoteEnemySeen then
+    if not statsMetadataHandled and DB and DB.NoteEnemySeen then
       pcall(function() DB:NoteEnemySeen(rawName or name, classFile, guild, playerGuid, fg) end)
     end
   end
@@ -2712,14 +2933,28 @@ end
   if level ~= nil then
     e.isHidden = nil
   end
+  -- Recheck against the complete resolved name, not the original first-name
+  -- sighting. This also repairs tags on previously cached Nearby entries.
+  e.honored = IsHonored(e, DB)
+  local resolvedType = ComputeKoSTypeForEntry(e, DB)
+  if e.honored and (kosType == L.GUILD_KOS or kosType == "Bounty") and resolvedType ~= L.KOS then
+    kosType = nil
+    e.kosType = nil
+  end
+  if resolvedType then
+    kosType = resolvedType
+  elseif kosType == nil then
+    -- No longer on a list: discard stale tagging when the DB can resolve it.
+    e.kosType = nil
+  end
   if kosType ~= nil then
-    local newKoS = (kosType == L.KOS or kosType == L.GUILD_KOS)
+    local newKoS = (kosType == L.KOS or kosType == L.GUILD_KOS or kosType == "Bounty")
     if (not isNew) and (newKoS ~= wasKoS) then
       self:MarkSortedDirty()
     end
     e.kosType = kosType
   end
-  local newKoS = (e.kosType == L.KOS or e.kosType == L.GUILD_KOS)
+  local newKoS = (e.kosType == L.KOS or e.kosType == L.GUILD_KOS or e.kosType == "Bounty")
   e.level = level or e.level
   e.zone = GetRealZoneText() or e.zone
   e.lastSeen = now
@@ -2876,25 +3111,28 @@ function Nearby:_SafeSetShown(frame, shown)
   if not frame or not frame.SetShown then return end
 
   -- If Nearby is suppressed in instances/BGs, we still must not touch protected UI in combat.
-  if InCombatLockdown and InCombatLockdown() then
+  if _G.KillOnSight_Util:IsCombatBlocked() then
     self._deferredNearbyShown = shown and true or false
-    if not self._nearbyCombatFixFrame and CreateFrame then
-      local f = CreateFrame("Frame")
-      f:RegisterEvent("PLAYER_REGEN_ENABLED")
-      f:SetScript("OnEvent", function()
-        if InCombatLockdown and InCombatLockdown() then return end
-        local want = self._deferredNearbyShown
-        self._deferredNearbyShown = nil
-        if want ~= nil and self.frame and self.frame.SetShown then
-          pcall(self.frame.SetShown, self.frame, want)
-        end
-      end)
-      self._nearbyCombatFixFrame = f
-    end
     return
   end
 
+  self._deferredNearbyShown=nil
+  if frame==self.frame then self._deferredNearbyShown=nil end
   pcall(frame.SetShown, frame, shown and true or false)
+end
+
+function Nearby:FlushCombatChanges()
+  if _G.KillOnSight_Util:IsCombatBlocked() then return end
+  self:_FlushDeferred()
+  local shown=_G.__KOS_SAFESET_PEND; _G.__KOS_SAFESET_PEND=nil
+  for fr,want in pairs(shown or {}) do SafeSetShown(fr,want) end
+  local widths=_G.__KOS_SAFEWIDTH_PEND; _G.__KOS_SAFEWIDTH_PEND=nil
+  for obj,w in pairs(widths or {}) do
+    SafeSetWidth(obj,w); obj._widthAnimating=false
+    if obj.frame then obj.frame:SetScript("OnUpdate",nil) end
+  end
+  local want=self._deferredNearbyShown; self._deferredNearbyShown=nil
+  if want~=nil and self.frame then self:_SafeSetShown(self.frame,want) end
 end
 
 

@@ -1,3 +1,416 @@
+# Changelog
+
+## 4.1.0 - Midnight: Bounty & Revenge Release
+
+### New features
+- Major Retail Midnight rework based on the complete 4.1.0 feature foundation, with realm-qualified Name-Realm identities and one-time migration of existing Retail records.
+- Guild Bounty Board with searchable and sortable target lists, class colours, contributor details, configurable reward tiers, custom points, and one-time or repeatable offers.
+- Automatic confirmed killing-blow claims where supported, manual claims, creator and eligible officer approvals, claim history and a guild leaderboard. Self-claiming and self-approval are prohibited.
+- Guild-scoped bounty synchronisation with offline record recovery, contributor ownership, roster validation and stale-record protection.
+- Configurable verified-death bounty escalation, optional automatic posting, completion notifications and optional guild announcements.
+- Independent Revenge tracking with verified death recaps, revenge notifications and sounds, optional Say/Party/Guild announcements and automatic screenshots.
+- Purple Bounty indicators in Nearby, Stats and target portraits, plus quick bounty placement from player menus.
+- Enemy Targeted You alerts with selectable and previewable sounds; public crowd-control callouts for Sap, Polymorph and Banish where supported.
+- Retained stealth detection paths for Stealth, Vanish, Prowl and Shadowmeld, subject to Retail API availability.
+- Honor list, individual player and guild sharing with clickable import links, private notes and configurable realm display in Nearby.
+
+### Improvements and fixes
+- Rebuilt detection and identity processing, incremental bounty indexing, cached lookups, efficient list rendering and fewer unnecessary UI refreshes without new permanent bounty polling.
+- Improved combat lockdown, secret-value handling, protected chat, portrait safety and guild roster validation.
+- Bounty and Revenge localisation across all 16 included locales, plus legacy translation improvements.
+- What's New opens on world entry with a Midnight-specific seen-version marker; use `/kos whatsnew` to reopen the release notes.
+- Updated Retail TOC interface to 120107 (12.1.7) and restored automatic changelog generation for the login popup.
+
+### Compatibility
+- This release package targets Retail Midnight. Existing Retail SavedVariables are retained; backing them up before upgrading is recommended.
+- Detection, verified combat outcomes, stealth alerts and public chat depend on information and permissions exposed by the Retail client. Manual bounty claims remain available when verified kill evidence is unavailable.
+- Guild members should use this compatible Midnight release. Bounty rewards are virtual points; cached records rely on trusted guildmates. Forever uses a separate bounty protocol.
+
+## 4.1.0 - Guild Bounty and Revenge (WoW Forever)
+
+### Added
+- Native guild Bounty Board with a searchable, sortable split-pane layout, class colours and icons, target details, closed history, Claims and Leaderboard views.
+- Place bounties from Nearby, Stats or the Bounty Board; support multiple contributors, shared reasons, custom virtual points (including zero), and one-time or repeatable rewards.
+- Five configurable reward tiers: Annoyance (25), Ganker (50), Corpse Camper (100), Guild Nemesis (250) and Most Wanted (500).
+- Automatic confirmed killing-blow claims and manual claims with optional notes, timestamps and location when available. Creators or current rank 0/1 guild officers approve claims; self-claiming and self-approval are prohibited.
+- Edit or close your own offers while retaining previously approved rewards; track guild leaderboard points and completed bounty history.
+- Guild-scoped synchronisation with versioned withdrawals, roster validation, rate-limited messages and offline recovery of offers, claims and approvals from online guildmates. Recovered records are marked Cached until confirmed by their author.
+- Purple Bounty indicators in Nearby, target portraits and Stats, with existing alert precedence, Honor handling and full First Last identity matching.
+- Configurable verified-death tier suggestions and optional automatic bounty escalation (off by default); manually posted or claimed offers are never automatically replaced.
+- Local approved-bounty completion notices and optional guild announcements, with duplicate and historical replay protection.
+- Independent Revenge system with verified death-recap attribution, confirmed same-player killing blows, status in Stats and Bounty details, configurable sound and screen notices, optional Say/Party/Guild announcements and local screenshots.
+- Dedicated Bounty and Revenge settings, plus /kos bounty, /kos bounty sync, /kos bounty status and /kos bounty test commands.
+
+### Improved
+- Localised Bounty and Revenge across all 16 included locales; corrected 325 legacy translation entries for notes, profiles, targeting sounds, Spy import and selected labels.
+- Incremental bounty indexing, cached counts, visible-row rendering, reduced redundant refreshes and relay cleanup; reuse existing enemy detection without new permanent polling.
+- Hardened combat and secret-value handling for guild messages, incomplete rosters, identity, death recaps, targeting, stealth, portraits and protected chat. Deferred Nearby UI changes reuse the existing combat-end handler.
+
+### Compatibility and validation
+- WoW Forever 1.60.1 only for this package (Interface 16001). Existing SavedVariables are retained; Bounty uses KOSBounty3. Guildmates should update to the current release. No standalone Hitlist import.
+- Rewards are virtual points, not gold. Offline recovery requires an online guildmate with cached data; relayed records and client-reported claims are not independently authenticated.
+- The final regression candidate passed 131 isolated guild assertions in each of 16 locales (2,096 runs), plus mocked UI and safety tests. Live multiplayer, protected API behaviour and native-language review remain subject to in-game verification.
+
+## 4.0.7 - Public crowd-control callout fix
+
+### Fixed
+- Queue public /say callouts for Sap, Polymorph, and Banish until the next keyboard input instead of sending directly from the aura event, addressing protected chat errors in Forever.
+- Recheck the active crowd-control aura before sending; discard expired or unconfirmed callouts and prevent duplicate announcements for the same active control.
+- Preserve public announcements for nearby friendly players without requiring them to install KillOnSight, while retaining instance restrictions and normal keyboard input propagation.
+- Use event-driven aura detection without adding background polling.
+
+## 4.0.6 - Sharing and update awareness
+
+### Added
+- Share one selected KoS target, Guild KoS entry, Honor entry, or Stats player from its list or context menu. The Nearby player menu also offers Share.
+- Copy a readable name-share message into guild, officer, group, raid, instance, battleground, whisper, Battle.net whisper, say, yell, community, emote, or custom channel chat. KillOnSight users see a clickable link to review and import the single entry; notes are not included.
+- Show a Blizzard-style What's New popup on the first login after each addon version change, with a saved version marker to prevent repeats on later logins or reloads.
+- Exchange versions with guild and party/raid members, and show a chat warning once for each newer version received. Add `/kos version` to display the installed version.
+- Add localized sharing, What's New, version-check, and command text across all 16 included locales.
+- Generate the in-game What's New text from every heading and bullet in the newest changelog section, keeping the popup aligned with the release notes.
+
+## 4.0.5 - Crowd-control callouts
+
+### Added
+- Automatically say “Sapped!”, “Sheeped!”, or “Banished!” when Sap, Polymorph, or Banish is applied to you in the open world.
+- Include Polymorph’s sheep, turtle, and pig forms.
+- Keep these callouts disabled in battlegrounds, arenas, dungeons, and raids, following KillOnSight’s instance restrictions.
+
+## 4.0.4 - Alert banner overlap fix
+
+### Fixed
+- Prevented the targeted-player and stealth notification banners from overlapping when both appear at the same time.
+- Recentered the remaining banner after the other alert closes.
+
+## 4.0.3 - Nearby surname display option
+
+### Added
+- Added an option to hide surnames in the Nearby window while keeping full character names for tracking and targeting.
+- Adjusted Nearby auto-width sizing so the minimal window can shrink to fit shorter displayed names.
+
+## 4.0.2 - Complete stealth rank detection
+
+### Fixed
+- Detect all Rogue Stealth ranks, both Rogue Vanish ranks and their stealth auras, and all three Druid Prowl ranks.
+- Restore aura-based Hidden alerts when an enemy player is using a higher-rank Stealth, Vanish, or Prowl aura.
+
+## 4.0.1 - Options menu cleanup
+
+### Improved
+- Reorganized the Options tab into clearer sections for KoS / Guild alerts, Target Alerts, and Nearby settings.
+- Moved the enemy-targeting toggle and sound selector out of the KoS / Guild alert controls.
+- Added a localized Target Alerts section heading across all 16 included locales.
+
+### Fixed
+- Run legacy per-realm data migration once so saved deletions and Stats resets are not re-imported on later loads.
+- Use full Forever player identities for Stats row search and KoS / Honor actions.
+- Keep Nearby row labels and secure targeting actions bound to the same player during combat.
+- Attribute PvP wins to the exact player victim reported by PARTY_KILL instead of the most recently observed enemy.
+- Fix adding the current target to Honor when the name field is empty.
+- Restore Forever aura-based stealth detection and recognize Shadowmeld spellcasts.
+- Ignore duplicate guild additions without replacing the saved guild entry or note.
+
+## 4.0.0 - WoW Forever architecture rebuild
+
+### Changed
+- Centralized live player observations through a shared detection entry point used by target, mouseover, nameplate, unit-state, and target-alert paths.
+- Consolidated per-observation classification and Stats metadata updates to avoid repeated database work while preserving Nearby, KoS, Guild KoS, Honor, and encounter behavior.
+- Made WoW Forever First Last identity the canonical player key across detection, lists, Nearby, Stats, and target portraits.
+- Reconciled legacy first-name/last-name SavedVariables before merging historical realm tables; retained original source tables and merged verified matching Stats without losing encounter outcomes or timestamps.
+- Removed redundant Stats-list construction and repeated list/detail refreshes. Large Stats lists use virtualized rows.
+- Completed localization coverage for all 154 English UI keys in each of the 16 included locales.
+- Updated the README to describe the current WoW Forever features and controls.
+
+### Compatibility
+- Keeps the existing `KillOnSightDB` SavedVariables name and addon folder for in-place upgrades.
+- No database reset is required. Back up the SavedVariables file before updating as a precaution.
+
+## 3.6.6 - Enemy targeting sound options
+
+### Added
+- Added a dedicated Enemy Targeting Sound selector in the Alerts options, saved per profile.
+- Added six selectable sounds: High Threat (default), Nearby Detection, Radar Sweep, Warning Siren, Double Pulse, and Alert Chime.
+- Added a Preview button to audition the selected targeting sound.
+- Bundled the new targeting sounds with volume-adjusted audio variants compatible with the existing alert volume slider.
+
+### Compatibility
+- Preserved enemy-targeting detection, popup presentation, Nearby integration, and duplicate-alert cooldown.
+- Existing profiles use High Threat by default without requiring a SavedVariables reset.
+
+## 3.6.5 - List notes and Nearby guild actions
+
+### Added
+- Added editable, persistent notes to Guild KoS and Honoured lists using the existing note editor and tooltip.
+- Added Add Guild to KoS and Remove Guild from KoS actions to the Nearby player context menu when guild information is available.
+
+### Fixed
+- Adjusted Guild KoS column widths to keep Notes visible and wrapped long guild names onto two lines instead of truncating them.
+- Requested immediate Nearby refresh after adding or removing a player from KoS in the Statistics details panel, without waiting for another sighting.
+
+### Compatibility
+- Preserved outdoor targeting, alert logic, instance restrictions, and existing SavedVariables.
+
+## 3.6.4 - Restore original outdoor targeting behavior
+
+### Fixed
+- Restored the previously working outdoor enemy-targeting detection logic without the experimental name-based fallback.
+- Retained instance restrictions so targeting alerts and combat tracking remain disabled in dungeons, raids, delves, scenarios, battlegrounds, and arenas.
+- Kept existing popup, sound, Nearby integration, and alert cooldown behavior unchanged.
+
+### Improved
+- Increased outdoor enemy-targeting scan frequency from once per second to twice per second to reduce polling delay.
+- Kept pet-target tracking at one-second intervals and retained the existing 30-second duplicate-alert cooldown.
+- Preserved the original targeting logic, notifications, Nearby integration, and instance restrictions.
+
+### Compatibility
+- No SavedVariables reset or migration required.
+
+## 3.6.3 - Instance restrictions and protected-value safeguards
+
+### Fixed
+- Disabled live enemy detection, TargetAlert scanning, and PvP combat/statistics tracking inside dungeons, raids, delves, scenarios, battlegrounds, and arenas.
+- Aligned TargetAlert, Detector, and Midnight Stats instance checks with the addon's open-world-only detection behavior.
+- Prevented protected (secret) GUID values from being compared or used as tracking-table keys in targeting and combat event paths.
+- Guarded PARTY_KILL, UNIT_DIED, pet-target tracking, and encounter handling against unavailable or protected GUIDs.
+- Cleared temporary targeting and combat tracking state when processing is disabled in an instance.
+
+### Compatibility
+- Preserved open-world enemy alerts, Nearby integration, and best-effort pet kill attribution when usable data is available.
+- No SavedVariables reset or migration required.
+
+## 3.6.2 - Pet kill attribution
+
+### Added
+- Added best-effort attribution of enemy player deaths to your character when your combat pet was recently targeting that player.
+- Integrated pet-target tracking with the existing enemy scan and Stats win tracking.
+- Added safeguards to reduce duplicate win credits from overlapping kill and death events.
+
+## 3.6.1 - Enemy targeting alerts
+
+### Added
+- Added an optional Enemy Targeting You alert for visible hostile players, including enemies not on the KoS list.
+- Added a class-coloured targeting warning popup styled consistently with stealth alerts.
+- Added the detected enemy to the Nearby list when available, retaining known player details and KoS classification.
+- Added an enemy-targeting sound using the existing Nearby alert sound and alert volume slider.
+- Added localized settings and warning text across all supported languages.
+- Added duplicate-warning suppression with a per-player cooldown.
+
+## 3.6.0 - Alert volume control and tab layout
+
+### Added
+- Added a persistent 0–100% alert volume slider in Options for KoS, Guild KoS, Nearby enemy, and stealth warning sounds.
+- Added volume-adjusted copies of the original Raid Warning sound so KoS and Guild KoS alerts retain their familiar audio at lower volume settings.
+
+### Changed
+- Moved the Honor tab before Options, leaving Options as the final tab.
+- Preserved the existing individual alert sound enable/disable settings.
+
+## 3.5.9 - Mouseover performance and stealth detection stability
+
+### Performance
+- Reduced redundant world-mouseover detection work for unchanged enemy players, improving responsiveness in crowded PvP encounters.
+- Coalesced repeated Stats and GUI refresh work for already-seen players while retaining immediate processing of new identities and changed metadata.
+- Limited repeated GUI refresh requests for tracked KoS and Guild KoS players without changing alert checks.
+- Retained specialization tooltip probe throttling and periodic cleanup of temporary inspection and mouseover caches.
+
+### Stealth detection
+- Improved short-lived recent-target identity recovery for observed Vanish spellcast events.
+- Kept stealth detection dependent on available spellcast or aura evidence; nameplate disappearance alone does not trigger Hidden alerts due to false positives.
+- Enemy Vanish may remain undetectable when WoW Forever does not expose a usable spellcast or aura event.
+
+### Compatibility
+- Preserved KoS, Honor, Guild KoS, Nearby, Stats, and existing SavedVariables without migration.
+
+## 3.5.8 - Mouseover performance and inspection cleanup
+
+### Performance
+- Reduced repeated unsuccessful specialization tooltip probes while hovering over enemy players or Nearby entries.
+- Added periodic cleanup of expired specialization cache entries, inspection retry metadata, tooltip probe timestamps and stale unit references to reduce retained temporary data.
+
+### Fixed
+- Initialized and guarded tooltip probe tracking to prevent nil-table errors in NearbyFrame.lua.
+
+### Compatibility
+- Retained the 3.5.7 stealth detection and combat-safe Nearby updates.
+- No SavedVariables migration or reset required.
+
+## 3.5.7 - Stealth detection accuracy and combat-safe Nearby updates
+
+### Fixed
+- Reworked Hidden detection to prioritise observed successful Stealth, Prowl and Vanish spell casts rather than inferring stealth solely from disappearing nameplates, reducing false alerts during normal movement and mounted travel.
+- Retained a short-lived cache of recently removed nameplate identities to associate late spell-cast events with the correct player.
+- Prevented protected Nearby frame height changes during combat, avoiding ADDON_ACTION_BLOCKED errors from SetHeight().
+
+### Changed
+- Nearby continues recording new players while combat sorting is frozen. Rows remain within the current frame height during combat, with overflow available via scrolling.
+- Deferred Nearby height updates and normal player sorting resume after combat.
+- Preserved existing Hidden notifications, cooldown and Nearby integration.
+
+### Performance
+- Throttled unsuccessful specialization tooltip probes to once per player per second, reducing repeated mouseover work.
+- Added periodic cleanup of expired specialization caches, retry metadata, tooltip probe timestamps and stale inspection unit references.
+- Initialized and guarded tooltip probe bookkeeping to prevent nil-table errors.
+
+### Compatibility
+- No SavedVariables migration or reset required.
+
+## 3.5.6 - Prevent death-triggered Hidden alerts
+
+### Fixed
+- Fixed false "Hidden Detected" notifications when a recently targeted stealth-capable enemy dies and their nameplate disappears.
+- Added death-state checks before inferring stealth from nameplate disappearance, including cached death information and target death status where available.
+- Preserved the improved Vanish/Prowl detection and existing stealth notification behavior from 3.5.5.
+
+### Compatibility
+- No SavedVariables migration or reset required.
+
+## 3.5.5 - Improved stealth and Vanish detection
+
+### Fixed
+- Fixed missing stealth notifications when a targeted enemy Rogue vanishes or another stealth-capable enemy disappears from nameplate range.
+- Cached visible nameplate player identity, class, guild and GUID before nameplate removal so detection does not rely on an already-invalid unit token.
+- Improved recent-target and engagement tracking for disappearance-based hidden alerts.
+- Restricted inferred hidden alerts to supported stealth-capable classes and recent observations to reduce false positives from ordinary nameplate loss.
+- Preserved existing stealth notifications and Nearby hidden-state integration.
+
+### Compatibility
+- No SavedVariables migration or reset required.
+
+## 3.5.4 - Honor overrides Guild KoS
+
+### Changed
+- Honored players are exempt from guild-wide KoS alerts even when their guild is listed in Guild KoS.
+- Honor takes priority over Guild KoS for the Nearby status and target portrait, showing the green Honor dragon and `[Hon]` tag.
+- Personal KoS retains highest priority: an individually KoS-listed player is still treated as KoS even when honored.
+- Updating Honor membership refreshes Nearby status without requiring a reload.
+- Guild KoS list membership is unchanged; the exemption applies to the honored player only.
+
+### Compatibility
+- No SavedVariables migration or reset required.
+
+## 3.5.3 - Honor List and WoW Forever identity consolidation
+
+### Added
+- Added an independent Honor List for respected opposing-faction players, with add/remove actions from Nearby and Stats.
+- Added Honor indicators in Nearby: a green dragon portrait overlay and `[Hon]` tag, without triggering KoS alerts.
+- Added Stats actions to manage Honor membership and add a recorded enemy guild to Guild-KoS.
+- Added localized interface text for the Honor feature across all 16 supported locales.
+
+### Fixed
+- Fixed missing Honor List class icons by passing resolved class information to the icon renderer.
+- Standardized full First Last character identities across KoS, Honor, Nearby, Stats and Attackers lookups.
+- Migrated legacy WoW Forever Stats identities where the old `realm` field contained the player's surname, with a separate migration backup.
+- Prevented duplicate surnames from appearing when migrated full names were displayed alongside legacy surname fields.
+- Prevented unsafe first-name-only Stats merges, preserving separate characters with the same given name.
+- Improved full-name matching for class lookups, KoS alerts, portrait indicators, and historical PvP statistics.
+- Retained existing saved data and avoided resetting encounter counts, win/loss totals, or tracked lists.
+
+### Compatibility
+- SavedVariables migration is automatic; backing up `WTF/Account/.../SavedVariables/KillOnSight.lua` before updating is recommended.
+- No manual database reset is required. In-game regression testing remains recommended for legacy data.
+
+<!-- 3.5.2 DEV: Forever legacy name/realm-as-surname schema v2 migration; new SavedVariables snapshot; safe full-identity consolidation. -->
+
+### 3.5.2 – Full-name consolidation (development follow-up)
+- Centralised canonical player-name comparison for portrait targets, Stats group filtering, guild detection and database list operations.
+- Prevented first-name-only portrait matching from selecting another player with the same given name.
+- Retained the existing one-time saved-data migration and its backup; no new destructive conversion is performed.
+- Kept existing Honor, KoS and Guild-KoS behaviour and release version unchanged.
+
+<!-- 3.5.2 DEV: Added one-time, backed-up WoW Forever identity migration for KoS, Honor and Stats. Conservative merge; ambiguous first-name entries retained. -->
+## 3.5.2 - Honor List, Stats actions and data fixes
+- KoS, Guild-KoS, and Honor management tabs now show newest additions first, with stable ordering for entries added in the same second. Existing saved entries retain their original added timestamps.
+
+### Added
+- Introduced a separate Honor List tab for tracking respected opposing-faction players independently of KoS and Guild-KoS.
+- Added Nearby right-click actions to add or remove players from the Honor List.
+- Added a green dragon-style indicator and a compact [Hon] tag for honoured players in Nearby.
+- Persisted Honor List entries across sessions and recognised honoured players on subsequent sightings.
+- Added Stats selection actions to add/remove a player from the Honor List and add their recorded guild to Guild-KoS.
+- Disabled the Guild-KoS action when guild information is unavailable or the guild is already listed.
+
+### Fixed
+- Corrected PvP win/loss and encounter attribution to use full WoW Forever character identities, preventing first-name-only Stats records from receiving outcomes.
+- Restored target portrait dragon overlays for KoS and Guild-KoS using WoW Forever full-name identity matching; added the green Honor portrait overlay.
+- Corrected WoW Forever Stats identity handling to avoid creating duplicate records for the same First Last player.
+- Added a Stats migration to consolidate existing duplicate player records when opening Stats, retaining available encounter and player information.
+- Restored class colours and class icons for KoS players by resolving class data against full-name Stats records and compatible legacy name keys.
+- Prevented Honor List membership alone from triggering KoS alerts.
+
+### Localisation
+- Added localisation keys for the Honor List, Nearby actions, Honoured tags/tooltips, and new Stats actions.
+- Updated all 16 supported locale files for the new interface text, replacing hardcoded English strings and placeholders.
+
+### Compatibility
+- Existing KoS, Guild-KoS, Honor List, and Stats data are retained.
+- Stats duplicate consolidation is applied to existing saved records; no manual reset is required.
+
+## 3.5.1 - WoW Forever KoS detection and Nearby identity fixes
+
+### Fixed
+- Corrected KoS lookups for WoW Forever characters with First Last names so previously saved KoS players are recognised when seen again.
+- Restored KoS status tags in Nearby and KoS alerts when matching players are detected.
+- Fixed duplicate Nearby entries caused by different identity keys for the same character, including cases where a second entry appeared after a delayed KoS alert.
+- Improved reconciliation of duplicate Nearby records while retaining existing sighting and notification state.
+
+### Compatibility
+- No SavedVariables migration required; existing KoS entries are preserved.
+
+## 3.5.0 - Class-aware Hidden detection
+
+### Fixed
+- Restricted disappearance-based Hidden inference to Rogues, Druids, and Hunters to reduce false-positive stealth alerts from other classes.
+- Prevented unknown-class enemies from triggering inferred Hidden alerts.
+- Applied the class restriction to nameplate-removal detection using previously recorded class information.
+- Preserved confirmed stealth-aura detection for all classes, including racial abilities such as Shadowmeld.
+
+### Compatibility
+- No SavedVariables migration required.
+- Inferred Hidden detection remains heuristic and may still produce alerts when eligible classes disappear for reasons other than stealth.
+
+## 3.4.9 - Nearby responsiveness and player announcements
+
+### Added
+- Restored the Nearby player right-click Announce submenu from 3.3.0, with Say, Party, Raid, Guild and LocalDefense destinations where available.
+- Announcements include available enemy details such as name, level, class, guild, location and KoS status.
+
+### Fixed
+- Changed Nearby Announce to prefill the chat input for manual sending, avoiding protected automatic chat sends.\n- Improved Nearby refresh scheduling to reduce uneven or laggy updates.
+- Improved Nearby sorting responsiveness for newly detected players while preserving safe mouseover row-order protection and combat behavior.
+- Prevented duplicated class text in Nearby player tooltips when specialization information repeats the class name.
+- Hardened Nearby GUID handling and sorting-cache maintenance.
+- Improved Nearby refresh error visibility.
+
+### Removed
+- Removed the unused peer-to-peer Sync module, its addon-message listener, `/kos sync` command, and minimap Sync Now action.
+- Removed Sync-specific menu/help translations in all supported locales.
+- Stopped generating Sync change-log entries for KoS and guild edits; retained legacy SavedVariables fields for compatibility and did not erase existing KoS data.
+
+### Compatibility
+- Preserved existing KoS data, SavedVariables, and Nearby window behavior.
+- Retained existing client Interface compatibility declarations pending verification against the exact game build.
+
+## 3.4.8 - WoW Forever name, targeting and KoS list fixes
+
+### Fixed
+- Nearby list: clicking a player now targets their full First Last character name on WoW Forever.
+- Nearby list: display full First Last names rather than only first names when the surname is available.
+- Nearby list: resolve known surnames from Stats and refresh the displayed full name promptly when targeting or detecting a player.
+- KoS Players list: show class colours and class icons using matching Stats records, including previously saved KoS entries.
+- KoS Players list: display recovered First Last names for older entries where the surname was stored in the Stats realm field.
+- KoS Players list: match both legacy first-name keys and newer full-name keys against Stats, including newly added players.
+
+### Compatibility
+- Preserve existing KoS entries and encounter statistics without requiring players to be removed and re-added.
+- Retain existing SavedVariables and avoid changing standard realm-based behaviour on other WoW clients.
+
+## 3.4.7 - WoW Forever Nearby targeting fix
+- Fixed Nearby left-click targeting for Forever two-part character names by using the complete `First Last` name and not treating the surname as a realm.
+- WoW Forever: Nearby now displays the full First Last character name, matching Stats and targeting.
+
+## 3.4.6
+- updated to work with forever
+
 ## 3.4.5
 
 - Added _IsDisabledInstance() hard gate at top of Detector:CheckUnit and OnNameplateRemoved as defense-in-depth against instance detection leaks
@@ -575,3 +988,4 @@ This is a design limitation, not an addon bug.
 - Retail target-frame support with safe fallbacks
 - Improved stealth detection handling
 - Performance optimizations and throttling improvements
+

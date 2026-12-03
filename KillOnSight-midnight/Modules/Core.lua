@@ -1,8 +1,84 @@
+local T = _G.KillOnSight_BountyText or function(s) return s end
 -- Core.lua (Retail / Midnight only)
 local ADDON_NAME = ...
 local L = KillOnSight_L
 
 local Core = CreateFrame("Frame")
+local U = _G.KillOnSight_Util
+
+local function ShowWhatsNewOnce(force)
+  local db = _G.KillOnSight_DB
+  if not db or not db.realmDB or not CreateFrame or not UIParent then return end
+
+  local getMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local version = getMetadata and getMetadata(ADDON_NAME, "Version")
+  if not version or version == "" then return end
+
+  local saved = db.realmDB
+  if not force and saved.whatsNewSeenVersionMidnight == version then return end
+
+  local title = string.format(L.UI_WHATS_NEW_TITLE, version)
+  local changelog = _G.KillOnSight_WhatsNew
+  if not changelog or changelog.version ~= version or not changelog.body then return end
+  local body = changelog.body
+
+  local dialog = _G.KillOnSight_WhatsNewFrame
+  if not dialog then
+    dialog = CreateFrame("Frame", "KillOnSight_WhatsNewFrame", UIParent, "BackdropTemplate")
+    dialog:Hide()
+    dialog:SetSize(570, 420)
+    dialog:SetPoint("CENTER")
+    dialog:SetFrameStrata("DIALOG")
+    dialog:SetClampedToScreen(true)
+    dialog:SetMovable(true)
+    dialog:EnableMouse(true)
+    if dialog.SetBackdrop then
+      dialog:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 32,
+        insets = { left = 8, right = 8, top = 8, bottom = 8 },
+      })
+    end
+
+    local titleBar = CreateFrame("Frame", nil, dialog)
+    titleBar:SetPoint("TOPLEFT", 12, -8)
+    titleBar:SetPoint("TOPRIGHT", -12, -8)
+    titleBar:SetHeight(38)
+    titleBar:EnableMouse(true)
+    titleBar:RegisterForDrag("LeftButton")
+    titleBar:SetScript("OnDragStart", function() dialog:StartMoving() end)
+    titleBar:SetScript("OnDragStop", function() dialog:StopMovingOrSizing() end)
+
+    dialog.title = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    dialog.title:SetPoint("CENTER")
+
+    dialog.scroll = CreateFrame("ScrollFrame", nil, dialog, "UIPanelScrollFrameTemplate")
+    dialog.scroll:SetPoint("TOPLEFT", 22, -54)
+    dialog.scroll:SetPoint("BOTTOMRIGHT", -38, 52)
+    dialog.content = CreateFrame("Frame", nil, dialog.scroll)
+    dialog.content:SetWidth(486)
+    dialog.scroll:SetScrollChild(dialog.content)
+    dialog.body = dialog.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    dialog.body:SetPoint("TOPLEFT", 8, -6)
+    dialog.body:SetWidth(462)
+    dialog.body:SetJustifyH("LEFT")
+    dialog.body:SetJustifyV("TOP")
+
+    dialog.close = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+    dialog.close:SetSize(120, 24)
+    dialog.close:SetPoint("BOTTOM", 0, 16)
+    dialog.close:SetText(L.UI_CLOSE)
+    dialog.close:SetScript("OnClick", function() dialog:Hide() end)
+  end
+
+  dialog.title:SetText(title)
+  dialog.body:SetText(body)
+  dialog.content:SetHeight(math.max(dialog.body:GetStringHeight() + 14, dialog.scroll:GetHeight()))
+  dialog:Show()
+  -- Save at display time: relogs and /reload won't repeat this version's notice.
+  saved.whatsNewSeenVersionMidnight = version
+end
 
 -- Midnight: instances can return protected 'secret values' for unit data.
 -- We hard-disable Nearby/Detector processing inside PvP and PvE instances.
@@ -11,7 +87,8 @@ local function IsInPvPInstance()
   if not IsInInstance then return false end
   local ok, inInstance, instType = pcall(IsInInstance)
   if not ok then return false end
-  if not inInstance then return false end
+  if U:PublicValue(inInstance)~=true then return false end
+  instType=U:PublicValue(instType)
   local okCmp, isPvP = pcall(function()
     return instType == "pvp" or instType == "arena"
   end)
@@ -24,7 +101,9 @@ local function IsInPvEInstance()
   -- that error on any comparison, even boolean truthiness checks.
   local ok, result = pcall(function()
     local inInstance, instType = IsInInstance()
-    if not inInstance then return false end
+    inInstance,instType=U:PublicValue(inInstance),U:PublicValue(instType)
+    if inInstance==false then return false end
+    if inInstance~=true then return true end
     if instType == "pvp" or instType == "arena" then return false end
     return true
   end)
@@ -99,14 +178,11 @@ end
 
 local function GetDB() return _G.KillOnSight_DB end
 local function GetDetector() return _G.KillOnSight_Detector end
-local function GetSync() return _G.KillOnSight_Sync end
 local function GetGUI() return _G.KillOnSight_GUI end
 local function GetMinimap() return _G.KillOnSight_Minimap end
 local function GetNotifier() return _G.KillOnSight_Notifier end
 local function GetNearby() return _G.KillOnSight_Nearby end
 local function GetMidnightStats() return _G.KillOnSight_MidnightStats end
-
-local LocaleSanityCheck -- forward
 
 -- Debounced GUI refresh (safe to call from anywhere)
 local _guiRefreshQueued = {}
@@ -136,10 +212,10 @@ local function _ScheduleGUIRefresh(delay, key)
 end
 
 -- Encounter tracking lives in Midnight_Stats.lua
-function Core:TouchEncounter(guid, name, classFile, guild)
+function Core:TouchEncounter(guid, name, classFile, guild, metadataHandled)
   local S = GetMidnightStats()
   if S and S.TouchEncounter then
-    S:TouchEncounter(guid, name, classFile, guild)
+    S:TouchEncounter(guid, name, classFile, guild, metadataHandled)
   end
 end
 
@@ -158,6 +234,86 @@ end
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cff00d0ff"..L.ADDON_PREFIX..":|r "..msg)
+end
+
+local VERSION_PREFIX = "KOS_VERSION"
+local getAddonMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+local ADDON_VERSION = tostring((getAddonMetadata and getAddonMetadata(ADDON_NAME, "Version")) or "0")
+local sentVersionThisGroup = false
+local sentVersionToGuild = nil
+
+local function VersionParts(version)
+  if type(version) ~= "string" or not version:match("^%d+%.%d+%.?%d*$") then return nil end
+  local parts = {}
+  for part in version:gmatch("%d+") do
+    parts[#parts + 1] = tonumber(part) or 0
+  end
+  return parts
+end
+
+local function IsNewerVersion(remoteVersion)
+  local remoteParts = VersionParts(tostring(remoteVersion or ""))
+  local localParts = VersionParts(ADDON_VERSION)
+  if not remoteParts or not localParts then return false end
+  for i = 1, math.max(#remoteParts, #localParts) do
+    local remotePart, localPart = remoteParts[i] or 0, localParts[i] or 0
+    if remotePart ~= localPart then return remotePart > localPart end
+  end
+  return false
+end
+
+local registerAddonMessagePrefix = (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
+local sendAddonMessage = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
+if type(registerAddonMessagePrefix) == "function" then
+  pcall(registerAddonMessagePrefix, VERSION_PREFIX)
+end
+
+local function AnnounceVersionToGuild()
+  if U:IsDisabledInstance() or U:IsCombatBlocked() then return end
+  local guildName = U:ReadPublic(GetGuildInfo,"player")
+  if not guildName then
+    sentVersionToGuild = nil
+    return
+  end
+  if sentVersionToGuild == guildName or type(sendAddonMessage) ~= "function" then return end
+  local ok,result=pcall(sendAddonMessage,VERSION_PREFIX,ADDON_VERSION,"GUILD")
+  if ok and U:PublicValue(result)~=false then sentVersionToGuild=guildName end
+end
+
+local function AnnounceVersionToGroup()
+  if U:IsDisabledInstance() or U:IsCombatBlocked() then return end
+  local raid=U:ReadPublic(IsInRaid)
+  local grouped = raid==true or U:ReadPublic(IsInGroup)==true
+  if not grouped then
+    sentVersionThisGroup = false
+    return
+  end
+  if sentVersionThisGroup or type(sendAddonMessage) ~= "function" then return end
+  local ok,result=pcall(sendAddonMessage,VERSION_PREFIX,ADDON_VERSION,raid==true and "RAID" or "PARTY")
+  if ok and U:PublicValue(result)~=false then sentVersionThisGroup=true end
+end
+
+local function AnnounceVersion()
+  AnnounceVersionToGuild()
+  AnnounceVersionToGroup()
+end
+
+local function CheckPeerVersion(remoteVersion)
+  remoteVersion = tostring(remoteVersion or "")
+  if not IsNewerVersion(remoteVersion) then return end
+  local db = _G.KillOnSight_DB
+  local saved = db and db.realmDB
+  if not saved then return end
+  saved.newerVersionsSeen = saved.newerVersionsSeen or {}
+  if saved.newerVersionsSeen[remoteVersion] then return end
+  saved.newerVersionsSeen[remoteVersion] = true
+  Print(string.format(L.MSG_NEWER_VERSION, remoteVersion))
+  Print(string.format(L.MSG_CURRENT_VERSION, ADDON_VERSION))
+  Print(L.MSG_UPDATE_HINT)
+end
+
+local function ShowAddonVersion()
+  Print(string.format(L.MSG_VERSION, ADDON_VERSION))
 end
 
 -- Nearby list population relies heavily on enemy nameplates (NAME_PLATE_* events / C_NamePlate).
@@ -200,7 +356,7 @@ local function StartNearbyNameplateScan()
     for _, plate in ipairs(plates) do
       local unit = plate and plate.namePlateUnitToken
       if unit then
-        if not Core._bgDisabled and not Core._instDisabled then Detector:CheckUnit(unit) end
+        if not Core._bgDisabled and not Core._instDisabled then Detector:ObserveUnit(unit, nil, "nameplate_poll") end
       end
     end
   end)
@@ -214,17 +370,20 @@ end
 
 local function Help()
   Print(L.CMD_HELP)
+  Print(L.CMD_VERSION)
+  Print(L.UI_WHATS_NEW_TITLE:format("") .. ": /kos whatsnew")
   Print("Pruning policy (Stats): /kos statsprune on|off|maxdays N|maxentries N|now")
   Print("Tip: /kos statsprune   (with no args) prints current status")
   Print("Import from Spy: /kos importspy")
+  Print(T("Bounty")..": /kos bounty [sync|status|test]")
 end
 
 local function EnsureName(rest)
-  local name = SplitFirst(rest or "")
+  local name = _G.KillOnSight_Util:NormalizePlayerName(rest or "")
   if not name or name == "" then
     local unit = "target"
     if UnitExists(unit) and UnitIsPlayer(unit) then
-      name = UnitName(unit)
+      name = _G.KillOnSight_Util:UnitPlayerName(unit)
     end
   end
   return name
@@ -238,7 +397,7 @@ local function AddPlayer(rest)
   local name = EnsureName(rest)
   if not name then return Help() end
   if DB:HasPlayer(name) then return end
-  DB:AddPlayer(name, L.KOS, nil, UnitName("player"))
+  DB:AddPlayer(name, L.KOS, nil, ((_G.KillOnSight_Util and _G.KillOnSight_Util:UnitPlayerName("player")) or (_G.KillOnSight_Util and _G.KillOnSight_Util:ReadPublic(UnitName,"player"))))
   Notifier:Chat(string.format(L.ADDED_PLAYER, L.KOS, name))
   local GUI = GetGUI()
   if GUI then GUI:RefreshAll() end
@@ -249,7 +408,7 @@ local function RemovePlayer(rest)
   local Notifier = GetNotifier()
   if not DB or not Notifier then return end
 
-  local name = SplitFirst(rest or "")
+  local name = _G.KillOnSight_Util:NormalizePlayerName(rest or "")
   if not name then return Help() end
   if DB:RemovePlayer(name) then
     Notifier:Chat(string.format(L.REMOVED_PLAYER, name))
@@ -265,10 +424,10 @@ local function AddGuild(rest)
   local Notifier = GetNotifier()
   if not DB or not Notifier then return end
 
-  local guild = SplitFirst(rest or "")
-  if not guild then return Help() end
+  local guild = (rest or ""):match("^%s*(.-)%s*$")
+  if guild == "" then return Help() end
   if DB:HasGuild(guild) then return end
-  DB:AddGuild(guild, L.GUILD_KOS, nil, UnitName("player"))
+  DB:AddGuild(guild, L.GUILD_KOS, nil, ((_G.KillOnSight_Util and _G.KillOnSight_Util:UnitPlayerName("player")) or (_G.KillOnSight_Util and _G.KillOnSight_Util:ReadPublic(UnitName,"player"))))
   Notifier:Chat(string.format(L.ADDED_GUILD, L.GUILD_KOS, guild))
   local GUI = GetGUI()
   if GUI then GUI:RefreshAll() end
@@ -279,8 +438,8 @@ local function RemoveGuild(rest)
   local Notifier = GetNotifier()
   if not DB or not Notifier then return end
 
-  local guild = SplitFirst(rest or "")
-  if not guild then return Help() end
+  local guild = (rest or ""):match("^%s*(.-)%s*$")
+  if guild == "" then return Help() end
   if DB:RemoveGuild(guild) then
     Notifier:Chat(string.format(L.REMOVED_GUILD, guild))
   else
@@ -315,7 +474,19 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
     return
   end
 
+  if cmd == "bounty" or cmd == "bounties" then
+    local B=_G.KillOnSight_Bounty
+    if B then
+      if rest=="test" then B:SelfTest()
+      elseif rest=="sync" then B:RequestRoster(); B:RefreshRoster(); B:Hello(); B:Print(T("Sync requested."))
+      elseif rest=="status" then B:Print(T("%s; roster ready: %s; queued: %d; registered: %s; send error: %s"):format(tostring(B.scope),tostring(not not B:Ready()),#B.queue,tostring(B.registered),tostring(B.lastSendError or "none")))
+      else B:Open() end
+    end
+    return
+  end
+  if cmd == "whatsnew" then return ShowWhatsNewOnce(true) end
   if cmd == "help" then return Help() end
+  if cmd == "version" or cmd == "ver" then return ShowAddonVersion() end
   if cmd == "add" then return AddPlayer(rest) end
   if cmd == "remove" or cmd == "del" then return RemovePlayer(rest) end
   if cmd == "addguild" then return AddGuild(rest) end
@@ -329,10 +500,6 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
     else
       Print("Spy import is unavailable (module not loaded).")
     end
-    return
-  end
-  if cmd == 'localesanity' then
-    LocaleSanityCheck()
     return
   end
   if cmd == 'statsprune' then
@@ -358,14 +525,6 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
       return
     end
     Print("Usage: /kos statsprune on|off|maxdays N|maxentries N|now")
-    return
-  end
-  if cmd == "sync" then
-    local Sync = GetSync()
-    if Sync then
-      Sync:Hello(true)
-      return Sync:RequestDiff()
-    end
     return
   end
 
@@ -415,35 +574,37 @@ end
 local function ResolveGuildForGuid(name, guid)
   local function Clean(n)
     if not n then return nil end
-    return (n:match('^[^-]+') or n)
+    return (_G.KillOnSight_Util and _G.KillOnSight_Util:PlayerKey(n)) or n
   end
   local cleanName = Clean(name)
   local function GuildFromUnit(unit)
-    if not unit or not UnitExists or not UnitExists(unit) then return nil end
-    if guid and UnitGUID and UnitGUID(unit) ~= guid then return nil end
+    unit=U:PublicValue(unit)
+    if type(unit)~="string" or U:ReadPublic(UnitExists,unit)~=true then return nil end
+    if guid and U:SafePublicGUID(U:ReadPublic(UnitGUID,unit))~=guid then return nil end
     if (not guid) and cleanName and UnitName then
-      local un = UnitName(unit)
+      local un = _G.KillOnSight_Util:UnitPlayerName(unit)
       if not un or Clean(un) ~= cleanName then return nil end
     end
-    local g = GetGuildInfo and GetGuildInfo(unit)
+    local g = U:ReadPublic(GetGuildInfo,unit)
     if g and g ~= '' then return g end
     return nil
   end
   local g = GuildFromUnit('target') or GuildFromUnit('mouseover') or GuildFromUnit('focus')
   if g then return g end
   if C_NamePlate and C_NamePlate.GetNamePlates then
-    local plates = C_NamePlate.GetNamePlates()
-    if plates then
+    local plates = U:ReadPublic(C_NamePlate.GetNamePlates)
+    if type(plates)=="table" then
       for i=1,#plates do
-        local unit = plates[i] and plates[i].namePlateUnitToken
+        local plate=U:PublicValue(plates[i])
+        local unit = plate and U:PublicValue(plate.namePlateUnitToken)
         g = GuildFromUnit(unit)
         if g then return g end
       end
     end
   end
-  if IsInGroup and IsInGroup() then
-    if IsInRaid and IsInRaid() then
-      local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+  if U:ReadPublic(IsInGroup)==true then
+    if U:ReadPublic(IsInRaid)==true then
+      local n = U:ReadPublic(GetNumGroupMembers) or 0
       for i=1,n do
         g = GuildFromUnit('raid'..i)
         if g then return g end
@@ -462,6 +623,7 @@ end
 -- We retry periodically and enrich existing entries when guild becomes available.
 local guildResolveTicker
 local function ResolvePendingGuilds()
+  if U:IsDisabledInstance() then return end
   local DB = _G.KillOnSight_DB
   if not DB or not DB.GetLastAttackers then return end
   local list = DB:GetLastAttackers()
@@ -505,7 +667,6 @@ end
 
 Core:SetScript("OnEvent", function(self, event, ...)
   local Detector = GetDetector()
-  local Sync = GetSync()
   local GUI = GetGUI()
   local Minimap = GetMinimap()
 
@@ -523,7 +684,6 @@ Core:SetScript("OnEvent", function(self, event, ...)
         end)
       end
     end
-    if Sync then Sync:Init() end
     if Minimap and Minimap.Create then Minimap:Create() end
     local Nearby = GetNearby()
     if Nearby and Nearby.Init then Nearby:Init() end
@@ -531,24 +691,57 @@ Core:SetScript("OnEvent", function(self, event, ...)
     if GetMidnightStats() and GetMidnightStats().Init then GetMidnightStats():Init() end
     StartDeferredGuildResolveTicker()
     Print(L.MSG_LOADED)
-    if C_Timer and C_Timer.After and KillOnSightDB and KillOnSightDB.localeSanity == true then
-      C_Timer.After(10, LocaleSanityCheck)
-    end
+    return
+  end
+
+  if event == "PLAYER_LOGIN" then
+    if _G.KillOnSight_Bounty then _G.KillOnSight_Bounty:Start() end
+    AnnounceVersion()
+    return
+  end
+
+  if event == "GROUP_ROSTER_UPDATE" then
+    AnnounceVersionToGroup()
+    return
+  end
+
+  if event == "GUILD_ROSTER_UPDATE" then
+    local B=_G.KillOnSight_Bounty; if B then B:RefreshRoster(); if not B.helloAt then B:Hello() end; B:Pump() end
+    AnnounceVersionToGuild()
     return
   end
 
   if event == "CHAT_MSG_ADDON" then
-    if Sync then Sync:OnMessage(...) end
+    local prefix, message, channel, sender = ...
+    prefix,message,channel,sender=U:PublicValue(prefix),U:PublicValue(message),U:PublicValue(channel),U:PublicValue(sender)
+    if type(prefix)~="string" or type(message)~="string" then return end
+    local B=_G.KillOnSight_Bounty; if B and prefix==B.prefix then B:Receive(prefix,message,channel,sender); return end
+    if prefix == VERSION_PREFIX then CheckPeerVersion(message) end
     return
   end
 
+
+  if event == "PLAYER_REGEN_ENABLED" then
+    local N=GetNearby(); if N and N.FlushCombatChanges then N:FlushCombatChanges() end
+    local B=_G.KillOnSight_Bounty; if B then if not B:Ready() then B:RefreshRoster(); B:RequestRoster() end; if not B.helloAt then B:Hello() end; B:Pump(); B:ResumePortrait() end
+    AnnounceVersion()
+    return
+  end
+  if event == "PLAYER_GUILD_UPDATE" then
+    local B=_G.KillOnSight_Bounty; if B then B:RefreshRoster(); B:RequestRoster(); if not B.helloAt then B:Hello() end; B:Pump() end
+    return
+  end
   if event == "PLAYER_ENTERING_WORLD" then
+    -- World entry occurs after login and is independent of Bounty startup.
+    ShowWhatsNewOnce()
+    local B=_G.KillOnSight_Bounty; if B and B.started then B:RefreshRoster(); if not B:Ready() then B:RequestRoster() end; if not B.helloAt then B:Hello() end; B:Pump() end
     ApplyPvPInstanceDisableState(IsInPvPInstance())
     ApplyPvEInstanceDisableState(IsInPvEInstance())
+    if B then B:ResumePortrait() end
+    AnnounceVersion()
     if Core._bgDisabled then return end
-    if Detector and not Core._instDisabled then Detector:CheckUnit("target") end
+    if Detector and not Core._instDisabled then Detector:ObserveUnit("target", nil, "world_enter") end
     if GUI then GUI:RefreshAll() end
-    if Sync then Sync:Hello(true) end
     WarnIfEnemyNameplatesDisabled()
     return
   end
@@ -561,7 +754,7 @@ Core:SetScript("OnEvent", function(self, event, ...)
       ApplyPvEInstanceDisableState(false)
     end
     if Core._bgDisabled then return end
-    if Detector and not Core._instDisabled then Detector:CheckUnit("target") end
+    if Detector and not Core._instDisabled then Detector:ObserveUnit("target", nil, "target_changed") end
     if GUI then GUI:RefreshAll() end
     return
   end
@@ -574,7 +767,28 @@ Core:SetScript("OnEvent", function(self, event, ...)
       ApplyPvEInstanceDisableState(false)
     end
     if Core._bgDisabled then return end
-    if Detector and not Core._instDisabled then Detector:CheckUnit("mouseover") end
+    -- World mouseover can fire repeatedly for the same unit in crowded areas.
+    -- Coalesce only unchanged mouseover GUIDs; new targets run immediately.
+    -- UNIT_AURA / spellcast / flags events still use the unthrottled detection path.
+    local mouseGUID
+    if UnitGUID then
+      local ok, value = pcall(UnitGUID, "mouseover")
+      if ok then mouseGUID=U:SafePublicGUID(value) end
+    end
+    if mouseGUID and GetTime then
+      local ok, now = pcall(GetTime)
+      if ok and type(now) == "number" then
+        if Core._lastWorldMouseoverGUID == mouseGUID
+          and now - (Core._lastWorldMouseoverAt or 0) < 0.30 then
+          return
+        end
+        Core._lastWorldMouseoverGUID = mouseGUID
+        Core._lastWorldMouseoverAt = now
+      end
+    else
+      Core._lastWorldMouseoverGUID = nil
+    end
+    if Detector and not Core._instDisabled then Detector:ObserveUnit("mouseover", nil, "mouseover_changed") end
     return
   end
 
@@ -595,8 +809,9 @@ Core:SetScript("OnEvent", function(self, event, ...)
       ApplyPvEInstanceDisableState(false)
     end
     if Core._bgDisabled then return end
-    local unit = ...
-    if Detector and not Core._instDisabled then Detector:CheckUnit(unit) end
+    local unit = U:PublicValue((...))
+    if type(unit)~="string" then return end
+    if Detector and not Core._instDisabled then Detector:ObserveUnit(unit, nil, "nameplate_added") end
     return
   end
 
@@ -608,8 +823,8 @@ Core:SetScript("OnEvent", function(self, event, ...)
       ApplyPvEInstanceDisableState(false)
     end
     if Core._bgDisabled then return end
-    local unit = ...
-    if Detector and Detector.OnNameplateRemoved and unit then
+    local unit = U:PublicValue((...))
+    if Detector and Detector.OnNameplateRemoved and type(unit)=="string" then
       Detector:OnNameplateRemoved(unit)
     end
     return
@@ -623,9 +838,14 @@ Core:SetScript("OnEvent", function(self, event, ...)
       ApplyPvEInstanceDisableState(false)
     end
     if Core._bgDisabled then return end
-    local unit = ...
+    local unit, castGUID, spellID = ...
+    unit,spellID=U:PublicValue(unit),U:PublicValue(spellID)
+    if type(unit)~="string" then return end
+    if event == "UNIT_SPELLCAST_SUCCEEDED" and Detector and Detector.OnStealthSpellCast then
+      Detector:OnStealthSpellCast(unit, spellID)
+    end
     if unit and (unit == "target" or unit == "mouseover" or unit:match('^nameplate')) then
-      if Detector and not Core._instDisabled then Detector:CheckUnit(unit) end
+      if Detector and not Core._instDisabled then Detector:ObserveUnit(unit, nil, "unit_state") end
     end
     return
   end
@@ -637,7 +857,12 @@ local function SafeRegisterEvent(event)
 end
 
 SafeRegisterEvent("ADDON_LOADED")
+SafeRegisterEvent("PLAYER_LOGIN")
+SafeRegisterEvent("PLAYER_REGEN_ENABLED")
+SafeRegisterEvent("PLAYER_GUILD_UPDATE")
 SafeRegisterEvent("CHAT_MSG_ADDON")
+SafeRegisterEvent("GROUP_ROSTER_UPDATE")
+SafeRegisterEvent("GUILD_ROSTER_UPDATE")
 SafeRegisterEvent("PLAYER_ENTERING_WORLD")
 SafeRegisterEvent("PLAYER_TARGET_CHANGED")
 SafeRegisterEvent("UPDATE_MOUSEOVER_UNIT")
@@ -658,25 +883,5 @@ SafeRegisterEvent("UNIT_FACTION")
 
 -- Export for other modules.
 _G.KillOnSight_Core = Core
-
--- Locale sanity checker
-LocaleSanityCheck = function()
-  if not KillOnSight_L_data or not KillOnSight_L_used then return end
-  if KillOnSightDB and KillOnSightDB.localeSanity == false then return end
-
-  local unused = {}
-  for k in pairs(KillOnSight_L_data) do
-    if k ~= '__kos_proxy' and not KillOnSight_L_used[k] then
-      unused[#unused+1] = k
-    end
-  end
-
-  if #unused > 0 then
-    table.sort(unused)
-    local prefix = (KillOnSight_L and KillOnSight_L.ADDON_PREFIX) or 'KILLONSIGHT'
-    DEFAULT_CHAT_FRAME:AddMessage('|cff00d0ff'..prefix..':|r Locale sanity: '..#unused..' key(s) defined but unused. Set KillOnSightDB.localeSanity=false to silence.')
-    DEFAULT_CHAT_FRAME:AddMessage('|cff00d0ff'..prefix..':|r '..table.concat(unused, ', '))
-  end
-end
 
 _G.KillOnSight_Core._ScheduleGUIRefresh = _ScheduleGUIRefresh

@@ -1,14 +1,12 @@
 -- Locale/zhTW.lua
 local ADDON_NAME = ...
 KillOnSight_L_data = KillOnSight_L_data or {}
-KillOnSight_L_used = KillOnSight_L_used or {}
 KillOnSight_L = KillOnSight_L or {}
 
 if not KillOnSight_L.__kos_proxy then
   KillOnSight_L.__kos_proxy = true
   setmetatable(KillOnSight_L, {
     __index = function(_, k)
-      KillOnSight_L_used[k] = true
       local v = KillOnSight_L_data[k]
       if v == nil then
         return k -- fallback so missing keys are obvious
@@ -26,7 +24,8 @@ L.ACTIVITY = "%s 附近: %s (%s)%s"
 L.ADDED_GUILD = "已將公會加入 %s: %s"
 L.ADDED_PLAYER = "已將玩家加入 %s: %s"
 L.ADDON_PREFIX = "KILLONSIGHT"
-L.CMD_HELP = "指令: /kos help | show | add [名字] | remove <名字> | addguild <公會> | removeguild <公會> | list | sync | statsprune"
+L.CMD_HELP = "指令: /kos help | show | add [名字] | remove <名字> | addguild <公會> | removeguild <公會> | list | statsprune"
+L.CMD_VERSION = '/kos version - 顯示已安裝的插件版本。'
 L.GUILD_KOS = "公會-KoS"
 L.HIDDEN = "隱藏"
 L.KOS = "KoS"
@@ -36,11 +35,6 @@ L.REMOVED_PLAYER = "已移除玩家: %s"
 L.SEEN = "%s 附近發現: %s%s"
 L.SEEN_GUILD = "%s 的公會附近發現: %s (%s)%s"
 L.SEEN_HIDDEN = "偵測到隱藏: %s"
-L.SYNC_COOLDOWN = "同步冷卻中: 剩餘 %ds。"
-L.SYNC_DISABLED = "同步需要在公會中。"
-L.SYNC_DONE = "同步完成。"
-L.SYNC_RECEIVED = "已從 %s 收到同步資料。"
-L.SYNC_SENT = "已送出同步請求。"
 L.UI_ADD = "新增"
 L.UI_ADD_GUILD = "新增公會"
 L.UI_ADD_KOS = "新增 KoS"
@@ -48,14 +42,29 @@ L.UI_ALERT_NEW = "附近出現新敵人時提醒"
 L.UI_ATTACKED_AT = "被攻擊"
 L.UI_CLEAR = "清除"
 L.UI_CLOSE = "關閉"
-L.UI_COPY_NAME = "複製名字"
-L.UI_COPY_NAME_TITLE = "複製名字"
-L.UI_COPY_NAME_HINT = "按 Ctrl+C 複製"
+L.UI_WHATS_NEW_TITLE = "KillOnSight %s 更新內容"
+L.UI_SHARE = "分享"
+L.UI_SHARE_DIALOG_TITLE = "分享選取的項目"
+L.UI_SHARE_COPY_HINT = "按 Ctrl+C 複製此訊息，貼到聊天視窗後按 Enter。"
+L.UI_SHARE_IMPORT = "匯入"
+L.UI_SHARE_CANCEL = "取消"
+L.UI_SHARE_IMPORT_KOS_TITLE = "匯入 KoS 目標？"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "匯入 Guild KoS？"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "匯入榮譽名單項目？"
+L.UI_SHARE_REVIEW_KOS = "請確認此名稱。匯入後會加入你的 KoS 名單。"
+L.UI_SHARE_REVIEW_GUILD = "請確認此公會。匯入後會加入你的 Guild KoS 名單。"
+L.UI_SHARE_REVIEW_HONOR = "請確認此名稱。匯入後會加入你的榮譽名單。"
+L.UI_SHARE_SELECT_ONE = "請選取一個項目來分享。"
+L.UI_SHARE_IMPORTED = "已匯入 %d 個新項目。"
+L.UI_SHARE_TARGET_LABEL = "分享 KoS 目標"
+L.UI_SHARE_GUILD_LABEL = "分享 KoS 公會"
+L.UI_SHARE_HONOR_LABEL = "分享榮譽名單"
 L.UI_FLASH = "閃爍"
 L.UI_GUILD = "公會"
 L.UI_FACTION = "陣營"
 L.UI_INSTANCES = "副本內提醒"
 L.UI_ALERTS = "KoS / 公會"
+L.UI_TARGETED_ALERTS_HEADING = "被敵方鎖定提醒"
 L.UI_NEARBY_HEADING = "附近"
 L.UI_LAST_SEEN = "最後出現"
 L.UI_CLASS = "職業"
@@ -81,6 +90,7 @@ L.UI_OPTIONS = "選項"
 L.UI_OPTIONS_TITLE = "選項"
 L.UI_REMOVE = "移除"
 L.UI_SOUND = "音效"
+L.UI_ALERT_VOLUME = "警報音量"
 L.UI_STEALTH = "潛行偵測"
 L.UI_STEALTH_ADD_NEARBY = "將隱藏加入附近清單"
 L.UI_STEALTH_BANNER = "顯示中央警告橫幅"
@@ -89,7 +99,6 @@ L.UI_STEALTH_ENABLE = "啟用潛行偵測"
 L.UI_STEALTH_FADE = "橫幅淡出 (秒)"
 L.UI_STEALTH_HOLD = "橫幅停留 (秒)"
 L.UI_STEALTH_SOUND = "播放潛行音效"
-L.UI_SYNC = "立即同步"
 L.UI_TAB_ATTACKERS = "攻擊者"
 L.UI_TAB_GUILDS = "公會"
 L.UI_TAB_PLAYERS = "玩家"
@@ -109,6 +118,10 @@ L.UI_BANNER_FADE_HELP = "警告平滑淡出的時間長度。"
 L.UI_LIST_PLAYERS = "玩家: %s"
 L.UI_LIST_GUILDS = "公會: %s"
 L.MSG_LOADED = "已載入。輸入 /kos show"
+L.MSG_NEWER_VERSION = '偵測到較新的 KillOnSight 版本：%s'
+L.MSG_CURRENT_VERSION = '目前版本：%s'
+L.MSG_UPDATE_HINT = '請透過你慣用的插件下載管道更新。'
+L.MSG_VERSION = 'KillOnSight 版本：%s'
 L.UI_NEARBY_HEADER = "名稱 / 等級 / 時間"
 L.STEALTH_DETECTED_TITLE = "偵測到潛行玩家!"
 L.UI_STATS_TITLE = "敵方統計"
@@ -138,14 +151,14 @@ L.UI_NEARBY_SOUND = "附近清單音效"
 L.UI_ATTACKERS_TITLE = "攻擊者"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "備註"
+L.UI_NOTE_EDIT = "編輯備註"
+L.UI_NOTE_SAVE = "儲存"
+L.UI_NOTE_CLEAR = "清除"
+L.UI_NOTE_CANCEL = "取消"
+L.UI_NOTE_EMPTY = "（無備註）"
+L.UI_IMPORTSPY_NONE = "Spy 匯入完成：未發現新的 KoS 項目。"
+L.UI_IMPORTSPY_RESULT = "Spy 匯入完成：新增 %d 筆，已有 %d 筆。"
 L.UI_NOTES = "備註"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "附近偵測受限，因為敵方名條已關閉。請在「介面 > 名稱」中啟用敵方名條以獲得完整偵測。可按 V 鍵切換。"
@@ -153,11 +166,50 @@ L.NEARBY_DISABLED_INSTANCE = "在戰場與競技場中，Nearby 已停用。"
 L.TT_SPEC_LOADING = "檢查中…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "設定檔"
+L.UI_PROFILE_NEW = "新增"
+L.UI_PROFILE_COPY = "複製"
+L.UI_PROFILE_RESET = "重設"
+L.UI_PROFILE_DELETE = "刪除"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "輸入新設定檔名稱："
+
+-- Nearby right-click announcements (v3.4.9)
+L.UI_ANNOUNCE = "通報"
+L.UI_ANNOUNCE_SAY = "說"
+L.UI_ANNOUNCE_PARTY = "隊伍"
+L.UI_ANNOUNCE_RAID = "團隊"
+L.UI_ANNOUNCE_GUILD = "公會"
+L.UI_ANNOUNCE_LOCAL = "本地防務"
+
+
+-- Honor list and Stats actions (v3.5.1)
+L.UI_TAB_HONOR = "榮譽"
+L.UI_ADD_HONOR = "加入榮譽名單"
+L.UI_REMOVE_HONOR = "從榮譽名單移除"
+L.UI_ADD_GUILD_KOS = "將公會加入仇殺名單"
+L.UI_HONOURED = "受尊敬"
+L.UI_HON_TAG = "Hon"
+
+L.UI_TARGETED_ALERT = "敵方玩家正在鎖定你"
+L.UI_TARGETED_WARNING = "敵方玩家正在鎖定你：%s"
+
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "被選為目標的音效"
+L.UI_TARGET_SOUND_PREVIEW = "試聽"
+L.UI_TARGET_SOUND_HIGH_THREAT = "高威脅（預設）"
+L.UI_TARGET_SOUND_NEARBY = "附近偵測"
+L.UI_TARGET_SOUND_RADAR = "雷達掃描"
+L.UI_TARGET_SOUND_SIREN = "警報器"
+L.UI_TARGET_SOUND_PULSE = "雙脈衝"
+L.UI_TARGET_SOUND_CHIME = "警報提示音"
+
+-- Profile actions and Guild-KoS removal labels.
+L.UI_PROFILE_EDIT = '編輯'
+L.UI_PROFILE_RENAME = '重新命名設定檔：'
+L.UI_PROFILE_ERR_EMPTY = '名稱不可為空。'
+L.UI_PROFILE_ERR_EXISTS = '已有同名的設定檔。'
+L.UI_PROFILE_ERR_INVALID = '無法使用此名稱。'
+L.UI_REMOVE_GUILD_KOS = '從 KoS 名單移除公會'
+L.UI_NEARBY_LAST_NAMES = "在附近清單中顯示姓氏"

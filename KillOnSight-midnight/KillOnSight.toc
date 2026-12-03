@@ -1,8 +1,8 @@
-## Interface: 120001, 120005
+## Interface: 120107
 ## Title: Kill on Sight: Midnight
-## Notes: Retail-only Midnight fork (WPVP focused)
+## Notes: Retail Midnight world PvP awareness and guild bounties
 ## Author: Milestorme
-## Version: 3.4.5
+## Version: 4.1.0
 ## Category: Combat
 ## IconTexture: Interface/AddOns/KillOnSight/icon.tga
 ## SavedVariables: KillOnSightDB
@@ -27,19 +27,35 @@ Locale\jaJP.lua
 Locale\nlNL.lua
 Locale\daDK.lua
 Locale\plPL.lua
+Locale\Bounty.lua
 
 Midnight_Init.lua
 
+Modules\PlayerIdentity.lua
 Modules\Util.lua
 Modules\Database.lua
+Modules\WhatsNew.lua
+Modules\Share.lua
+Modules\AlertAudio.lua
+Modules\TargetAlert.lua
+Modules\ControlAlerts.lua
 Modules\Notifier.lua
 Modules\NearbyFrame.lua
 Modules\Detector.lua
 Modules\Activity.lua
-Modules\Sync.lua
 Modules\GUI.lua
 Modules\Minimap.lua
 Modules\Portrait.lua
 Modules\SpyImport.lua
 Modules\Midnight_Stats.lua
+Modules\Bounty\Core.lua
+Modules\Bounty\Database.lua
+Modules\Bounty\Claims.lua
+Modules\Bounty\Sync.lua
+Modules\Bounty\UI.lua
+Modules\Bounty\DeathRecap.lua
+Modules\Bounty\Progress.lua
+Modules\Bounty\Revenge.lua
+Modules\Bounty\Tests.lua
 Modules\Core.lua
+

@@ -1,14 +1,12 @@
 -- Locale/frFR.lua
 local ADDON_NAME = ...
 KillOnSight_L_data = KillOnSight_L_data or {}
-KillOnSight_L_used = KillOnSight_L_used or {}
 KillOnSight_L = KillOnSight_L or {}
 
 if not KillOnSight_L.__kos_proxy then
   KillOnSight_L.__kos_proxy = true
   setmetatable(KillOnSight_L, {
     __index = function(_, k)
-      KillOnSight_L_used[k] = true
       local v = KillOnSight_L_data[k]
       if v == nil then
         return k -- fallback so missing keys are obvious
@@ -26,7 +24,8 @@ L.ACTIVITY = "%s à proximité : %s (%s)%s"
 L.ADDED_GUILD = "Guilde ajoutée à %s : %s"
 L.ADDED_PLAYER = "Joueur ajouté à %s : %s"
 L.ADDON_PREFIX = "KILLONSIGHT"
-L.CMD_HELP = "Commandes : /kos help | show | add [nom] | remove <nom> | addguild <guilde> | removeguild <guilde> | list | sync | statsprune"
+L.CMD_HELP = "Commandes : /kos help | show | add [nom] | remove <nom> | addguild <guilde> | removeguild <guilde> | list | statsprune"
+L.CMD_VERSION = '/kos version - Afficher la version installée de l’addon.'
 L.GUILD_KOS = "KoS-Guilde"
 L.HIDDEN = "Camouflé"
 L.KOS = "KoS"
@@ -36,11 +35,6 @@ L.REMOVED_PLAYER = "Joueur retiré : %s"
 L.SEEN = "%s repéré à proximité : %s%s"
 L.SEEN_GUILD = "Guilde de %s à proximité : %s (%s)%s"
 L.SEEN_HIDDEN = "Camouflé détecté : %s"
-L.SYNC_COOLDOWN = "Synchronisation en recharge : %ds restantes."
-L.SYNC_DISABLED = "La synchronisation nécessite une guilde."
-L.SYNC_DONE = "Synchronisation terminée."
-L.SYNC_RECEIVED = "Données de synchronisation reçues de %s."
-L.SYNC_SENT = "Demande de synchronisation envoyée."
 L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "Ajouter une guilde"
 L.UI_ADD_KOS = "Ajouter KoS"
@@ -48,9 +42,23 @@ L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "Attaqué"
 L.UI_CLEAR = "Effacer"
 L.UI_CLOSE = "Fermer"
-L.UI_COPY_NAME = "Copier le nom"
-L.UI_COPY_NAME_TITLE = "Copier le nom"
-L.UI_COPY_NAME_HINT = "Appuyez sur Ctrl+C pour copier"
+L.UI_WHATS_NEW_TITLE = "Nouveautés de KillOnSight %s"
+L.UI_SHARE = "Partager"
+L.UI_SHARE_DIALOG_TITLE = "Partager l’entrée sélectionnée"
+L.UI_SHARE_COPY_HINT = "Appuyez sur Ctrl+C pour copier ce message, collez-le dans le chat puis appuyez sur Entrée."
+L.UI_SHARE_IMPORT = "Importer"
+L.UI_SHARE_CANCEL = "Annuler"
+L.UI_SHARE_IMPORT_KOS_TITLE = "Importer cette cible KoS ?"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "Importer cette guilde KoS ?"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "Importer cette entrée Honor ?"
+L.UI_SHARE_REVIEW_KOS = "Vérifiez ce nom. L’import l’ajoute à votre liste KoS."
+L.UI_SHARE_REVIEW_GUILD = "Vérifiez cette guilde. L’import l’ajoute à votre liste Guild KoS."
+L.UI_SHARE_REVIEW_HONOR = "Vérifiez ce nom. L’import l’ajoute à votre liste Honor."
+L.UI_SHARE_SELECT_ONE = "Sélectionnez une entrée à partager."
+L.UI_SHARE_IMPORTED = "%d nouvelles entrées importées."
+L.UI_SHARE_TARGET_LABEL = "Partage de cible KoS"
+L.UI_SHARE_GUILD_LABEL = "Partage de guilde KoS"
+L.UI_SHARE_HONOR_LABEL = "Partage Honor"
 L.UI_FLASH = "Clignoter"
 L.UI_GUILD = "Guilde"
 L.UI_FACTION = "Faction"
@@ -79,6 +87,7 @@ L.UI_OPTIONS = "Options"
 L.UI_OPTIONS_TITLE = "Options"
 L.UI_REMOVE = "Remove"
 L.UI_SOUND = "Son"
+L.UI_ALERT_VOLUME = "Volume des alertes"
 L.UI_STEALTH = "Détection furtive"
 L.UI_STEALTH_ADD_NEARBY = "Ajouter les furtifs à la liste Proches"
 L.UI_STEALTH_BANNER = "Afficher l’alerte centrale"
@@ -86,7 +95,6 @@ L.UI_STEALTH_ENABLE = "Activer la détection furtive"
 L.UI_STEALTH_FADE = "Fondu de l’alerte (s)"
 L.UI_STEALTH_HOLD = "Durée de l’alerte (s)"
 L.UI_STEALTH_SOUND = "Jouer le son de furtivité"
-L.UI_SYNC = "Synchroniser"
 L.UI_TAB_ATTACKERS = "Assaillants"
 L.UI_TAB_GUILDS = "Guildes"
 L.UI_TAB_PLAYERS = "Joueurs"
@@ -108,6 +116,10 @@ L.UI_LIST_GUILDS = "Guildes : %s"
 
 
 L.MSG_LOADED = "Chargé. Tapez /kos show"
+L.MSG_NEWER_VERSION = 'Une version plus récente de KillOnSight a été détectée : %s'
+L.MSG_CURRENT_VERSION = 'Votre version : %s'
+L.MSG_UPDATE_HINT = 'Veuillez mettre à jour depuis votre source habituelle d’addons.'
+L.MSG_VERSION = 'Version de KillOnSight : %s'
 L.UI_NEARBY_HEADER = "Nom / Niveau / Heure"
 
 
@@ -159,6 +171,7 @@ L.UI_ALERT_NEW = "Alerter lors d'un nouvel ennemi à proximité"
 L.UI_STEALTH_CHAT = "Notification dans le chat"
 L.UI_NEARBY_SOUND = "Son de la liste à proximité"
 L.UI_ALERTS = "KoS / Guilde"
+L.UI_TARGETED_ALERTS_HEADING = "Alertes de ciblage"
 L.UI_NEARBY_HEADING = "À proximité"
 L.TT_MINIMAP_TITLE = "Kill on Sight"
 L.TT_MINIMAP_LEFTCLICK = "Clic gauche : Ouvrir/Fermer"
@@ -169,14 +182,14 @@ L.TT_LEVEL_FMT = "Niveau %s"
 L.UI_ATTACKERS_TITLE = "Assaillants"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "Note"
+L.UI_NOTE_EDIT = "Modifier la note"
+L.UI_NOTE_SAVE = "Enregistrer"
+L.UI_NOTE_CLEAR = "Effacer"
+L.UI_NOTE_CANCEL = "Annuler"
+L.UI_NOTE_EMPTY = "(Aucune note)"
+L.UI_IMPORTSPY_NONE = "Import Spy terminé : aucune nouvelle entrée KoS."
+L.UI_IMPORTSPY_RESULT = "Import Spy terminé : %d ajoutées, %d déjà présentes."
 L.UI_NOTES = "Notes"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "La détection Proximité est limitée car les barres de nom ennemies sont DÉSACTIVÉES. Activez les barres de nom ennemies (Interface > Noms) pour une détection complète. Vous pouvez les basculer avec la touche V."
@@ -184,11 +197,50 @@ L.NEARBY_DISABLED_INSTANCE = "Nearby est désactivé dans les champs de bataille
 L.TT_SPEC_LOADING = "Inspection…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "Profils"
+L.UI_PROFILE_NEW = "Nouveau"
+L.UI_PROFILE_COPY = "Copier"
+L.UI_PROFILE_RESET = "Réinitialiser"
+L.UI_PROFILE_DELETE = "Supprimer"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "Entrez un nom pour le nouveau profil :"
+
+-- Nearby right-click announcements (v3.4.9)
+L.UI_ANNOUNCE = "Annoncer"
+L.UI_ANNOUNCE_SAY = "Dire"
+L.UI_ANNOUNCE_PARTY = "Groupe"
+L.UI_ANNOUNCE_RAID = "Raid"
+L.UI_ANNOUNCE_GUILD = "Guilde"
+L.UI_ANNOUNCE_LOCAL = "Défense locale"
+
+
+-- Honor list and Stats actions (v3.5.1)
+L.UI_TAB_HONOR = "Honneur"
+L.UI_ADD_HONOR = "Ajouter à la liste d’honneur"
+L.UI_REMOVE_HONOR = "Retirer de la liste d’honneur"
+L.UI_ADD_GUILD_KOS = "Ajouter la guilde à la liste KoS"
+L.UI_HONOURED = "Honoré"
+L.UI_HON_TAG = "Hon"
+
+L.UI_TARGETED_ALERT = "Un ennemi vous cible"
+L.UI_TARGETED_WARNING = "UN ENNEMI VOUS CIBLE : %s"
+
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "Son de ciblage"
+L.UI_TARGET_SOUND_PREVIEW = "Aperçu"
+L.UI_TARGET_SOUND_HIGH_THREAT = "Menace élevée (par défaut)"
+L.UI_TARGET_SOUND_NEARBY = "Détection à proximité"
+L.UI_TARGET_SOUND_RADAR = "Balayage radar"
+L.UI_TARGET_SOUND_SIREN = "Sirène d’alerte"
+L.UI_TARGET_SOUND_PULSE = "Double impulsion"
+L.UI_TARGET_SOUND_CHIME = "Carillon d’alerte"
+
+-- Profile actions and Guild-KoS removal labels.
+L.UI_PROFILE_EDIT = 'Modifier'
+L.UI_PROFILE_RENAME = 'Renommer le profil :'
+L.UI_PROFILE_ERR_EMPTY = 'Le nom ne peut pas être vide.'
+L.UI_PROFILE_ERR_EXISTS = 'Un profil portant ce nom existe déjà.'
+L.UI_PROFILE_ERR_INVALID = 'Ce nom ne peut pas être utilisé.'
+L.UI_REMOVE_GUILD_KOS = 'Retirer la guilde de la liste KoS'
+L.UI_NEARBY_LAST_NAMES = "Afficher les noms de famille dans Nearby"

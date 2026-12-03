@@ -1,14 +1,12 @@
 -- Locale/ruRU.lua
 local ADDON_NAME = ...
 KillOnSight_L_data = KillOnSight_L_data or {}
-KillOnSight_L_used = KillOnSight_L_used or {}
 KillOnSight_L = KillOnSight_L or {}
 
 if not KillOnSight_L.__kos_proxy then
   KillOnSight_L.__kos_proxy = true
   setmetatable(KillOnSight_L, {
     __index = function(_, k)
-      KillOnSight_L_used[k] = true
       local v = KillOnSight_L_data[k]
       if v == nil then
         return k -- fallback so missing keys are obvious
@@ -26,7 +24,8 @@ L.ACTIVITY = "%s рядом: %s (%s)%s"
 L.ADDED_GUILD = "Гильдия добавлена в %s: %s"
 L.ADDED_PLAYER = "Игрок добавлен в %s: %s"
 L.ADDON_PREFIX = "KILLONSIGHT"
-L.CMD_HELP = "Команды: /kos help | show | add [имя] | remove <имя> | addguild <гильдия> | removeguild <гильдия> | list | sync | statsprune"
+L.CMD_HELP = "Команды: /kos help | show | add [имя] | remove <имя> | addguild <гильдия> | removeguild <гильдия> | list | statsprune"
+L.CMD_VERSION = '/kos version - Показать установленную версию аддона.'
 L.GUILD_KOS = "Гильд-КоS"
 L.HIDDEN = "Скрыт"
 L.KOS = "KoS"
@@ -36,11 +35,6 @@ L.REMOVED_PLAYER = "Игрок удалён: %s"
 L.SEEN = "%s рядом: %s%s"
 L.SEEN_GUILD = "Гильдия %s рядом: %s (%s)%s"
 L.SEEN_HIDDEN = "Обнаружен скрытник: %s"
-L.SYNC_COOLDOWN = "Синхронизация на перезарядке: осталось %ds."
-L.SYNC_DISABLED = "Синхронизация требует быть в гильдии."
-L.SYNC_DONE = "Синхронизация завершена."
-L.SYNC_RECEIVED = "Данные синхронизации получены от %s."
-L.SYNC_SENT = "Запрос синхронизации отправлен."
 L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "Добавить гильдию"
 L.UI_ADD_KOS = "Добавить KoS"
@@ -48,9 +42,23 @@ L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "Атакован"
 L.UI_CLEAR = "Очистить"
 L.UI_CLOSE = "Закрыть"
-L.UI_COPY_NAME = "Копировать имя"
-L.UI_COPY_NAME_TITLE = "Копировать имя"
-L.UI_COPY_NAME_HINT = "Нажмите Ctrl+C, чтобы скопировать"
+L.UI_WHATS_NEW_TITLE = "Новое в KillOnSight %s"
+L.UI_SHARE = "Поделиться"
+L.UI_SHARE_DIALOG_TITLE = "Поделиться выбранной записью"
+L.UI_SHARE_COPY_HINT = "Нажмите Ctrl+C, чтобы скопировать сообщение, вставьте его в чат и нажмите Enter."
+L.UI_SHARE_IMPORT = "Импортировать"
+L.UI_SHARE_CANCEL = "Отмена"
+L.UI_SHARE_IMPORT_KOS_TITLE = "Импортировать цель KoS?"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "Импортировать Guild KoS?"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "Импортировать запись Honor?"
+L.UI_SHARE_REVIEW_KOS = "Проверьте имя. После импорта оно появится в вашем списке KoS."
+L.UI_SHARE_REVIEW_GUILD = "Проверьте гильдию. После импорта она появится в вашем списке Guild KoS."
+L.UI_SHARE_REVIEW_HONOR = "Проверьте имя. После импорта оно появится в вашем списке Honor."
+L.UI_SHARE_SELECT_ONE = "Выберите одну запись для отправки."
+L.UI_SHARE_IMPORTED = "Импортировано новых записей: %d."
+L.UI_SHARE_TARGET_LABEL = "Поделиться целью KoS"
+L.UI_SHARE_GUILD_LABEL = "Поделиться Guild KoS"
+L.UI_SHARE_HONOR_LABEL = "Поделиться Honor"
 L.UI_FLASH = "Мигание"
 L.UI_GUILD = "Гильдия"
 L.UI_FACTION = "Фракция"
@@ -79,6 +87,7 @@ L.UI_OPTIONS = "Options"
 L.UI_OPTIONS_TITLE = "Настройки"
 L.UI_REMOVE = "Remove"
 L.UI_SOUND = "Звук"
+L.UI_ALERT_VOLUME = "Громкость оповещений"
 L.UI_STEALTH = "Обнаружение скрытности"
 L.UI_STEALTH_ADD_NEARBY = "Добавлять скрытников в список рядом"
 L.UI_STEALTH_BANNER = "Показывать центральный баннер"
@@ -86,7 +95,6 @@ L.UI_STEALTH_ENABLE = "Включить обнаружение скрытнос�
 L.UI_STEALTH_FADE = "Затухание баннера (сек.)"
 L.UI_STEALTH_HOLD = "Показ баннера (сек.)"
 L.UI_STEALTH_SOUND = "Звук скрытности"
-L.UI_SYNC = "Синхр. сейчас"
 L.UI_TAB_ATTACKERS = "Нападавшие"
 L.UI_TAB_GUILDS = "Гильдии"
 L.UI_TAB_PLAYERS = "Игроки"
@@ -108,6 +116,10 @@ L.UI_LIST_GUILDS = "Гильдии: %s"
 
 
 L.MSG_LOADED = "Загружено. Введите /kos show"
+L.MSG_NEWER_VERSION = 'Обнаружена более новая версия KillOnSight: %s'
+L.MSG_CURRENT_VERSION = 'Ваша версия: %s'
+L.MSG_UPDATE_HINT = 'Обновите аддон через привычный источник загрузки.'
+L.MSG_VERSION = 'Версия KillOnSight: %s'
 L.UI_NEARBY_HEADER = "Имя / Уровень / Время"
 
 
@@ -157,6 +169,7 @@ L.UI_ALERT_NEW = "Оповещать о новом враге рядом"
 L.UI_STEALTH_CHAT = "Уведомление в чат"
 L.UI_NEARBY_SOUND = "Звук списка рядом"
 L.UI_ALERTS = "KoS / Гильдия"
+L.UI_TARGETED_ALERTS_HEADING = "Оповещения о наведении"
 L.UI_NEARBY_HEADING = "Рядом"
 L.TT_MINIMAP_TITLE = "Убить при встрече"
 L.TT_MINIMAP_LEFTCLICK = "ЛКМ: Открыть/Закрыть"
@@ -167,14 +180,14 @@ L.TT_LEVEL_FMT = "Уровень %s"
 L.UI_ATTACKERS_TITLE = "Нападавшие"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "Заметка"
+L.UI_NOTE_EDIT = "Изменить заметку"
+L.UI_NOTE_SAVE = "Сохранить"
+L.UI_NOTE_CLEAR = "Очистить"
+L.UI_NOTE_CANCEL = "Отмена"
+L.UI_NOTE_EMPTY = "(Нет заметки)"
+L.UI_IMPORTSPY_NONE = "Импорт Spy завершён: новых записей KoS нет."
+L.UI_IMPORTSPY_RESULT = "Импорт Spy завершён: добавлено %d, уже было %d."
 L.UI_NOTES = "Заметки"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "Список рядом ограничен, потому что вражеские индикаторы имен ВЫКЛЮЧЕНЫ. Включите вражеские индикаторы имен (Интерфейс > Имена) для полного обнаружения. Переключается клавишей V."
@@ -182,11 +195,50 @@ L.NEARBY_DISABLED_INSTANCE = "Nearby отключён на полях боя и 
 L.TT_SPEC_LOADING = "Осмотр…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "Профили"
+L.UI_PROFILE_NEW = "Новый"
+L.UI_PROFILE_COPY = "Копировать"
+L.UI_PROFILE_RESET = "Сбросить"
+L.UI_PROFILE_DELETE = "Удалить"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "Введите имя для нового профиля:"
+
+-- Nearby right-click announcements (v3.4.9)
+L.UI_ANNOUNCE = "Объявить"
+L.UI_ANNOUNCE_SAY = "Сказать"
+L.UI_ANNOUNCE_PARTY = "Группа"
+L.UI_ANNOUNCE_RAID = "Рейд"
+L.UI_ANNOUNCE_GUILD = "Гильдия"
+L.UI_ANNOUNCE_LOCAL = "Местная оборона"
+
+
+-- Honor list and Stats actions (v3.5.1)
+L.UI_TAB_HONOR = "Уважение"
+L.UI_ADD_HONOR = "Добавить в список уважаемых"
+L.UI_REMOVE_HONOR = "Удалить из списка уважаемых"
+L.UI_ADD_GUILD_KOS = "Добавить гильдию в KoS"
+L.UI_HONOURED = "Уважаемый"
+L.UI_HON_TAG = "Hon"
+
+L.UI_TARGETED_ALERT = "Противник выбирает вас целью"
+L.UI_TARGETED_WARNING = "ПРОТИВНИК ВЫБРАЛ ВАС ЦЕЛЬЮ: %s"
+
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "Звук взятия в цель"
+L.UI_TARGET_SOUND_PREVIEW = "Прослушать"
+L.UI_TARGET_SOUND_HIGH_THREAT = "Высокая угроза (по умолчанию)"
+L.UI_TARGET_SOUND_NEARBY = "Обнаружение поблизости"
+L.UI_TARGET_SOUND_RADAR = "Сканирование радара"
+L.UI_TARGET_SOUND_SIREN = "Сирена тревоги"
+L.UI_TARGET_SOUND_PULSE = "Двойной импульс"
+L.UI_TARGET_SOUND_CHIME = "Сигнал тревоги"
+
+-- Profile actions and Guild-KoS removal labels.
+L.UI_PROFILE_EDIT = 'Изменить'
+L.UI_PROFILE_RENAME = 'Переименовать профиль:'
+L.UI_PROFILE_ERR_EMPTY = 'Имя не может быть пустым.'
+L.UI_PROFILE_ERR_EXISTS = 'Профиль с таким именем уже существует.'
+L.UI_PROFILE_ERR_INVALID = 'Это имя нельзя использовать.'
+L.UI_REMOVE_GUILD_KOS = 'Удалить гильдию из списка KoS'
+L.UI_NEARBY_LAST_NAMES = "Показывать фамилии в Nearby"

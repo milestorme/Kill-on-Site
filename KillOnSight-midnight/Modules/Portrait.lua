@@ -3,23 +3,18 @@
 --
 -- Player KoS  -> Rare (silver) ring
 -- Guild KoS   -> Elite (gold) ring
+-- Honor       -> Elite-style green ring (when not also KoS)
 --
 -- We do NOT re-skin Blizzard's own TargetFrame textures.
 -- We render our own overlay texture so we don't stretch/mis-size the default UI assets.
 
 local f = CreateFrame("Frame")
+local U = _G.KillOnSight_Util
 
-local function InRestrictedInstance()
-  if not IsInInstance then return false end
-  local ok, inInst, instType = pcall(IsInInstance)
-  if not ok then return true end  -- assume restricted on error
-  if not inInst then return false end
-  local okCmp, isOpenWorld = pcall(function() return instType == "none" end)
-  if not okCmp or not isOpenWorld then return true end
-  return false
-end
+local function InRestrictedInstance() return U:IsDisabledInstance() end
 
 local function SafeToString(v)
+  v=U:PublicValue(v)
   local ok, result = pcall(function()
     if type(v) ~= "string" then return nil end
     if v == "" then return nil end
@@ -29,59 +24,54 @@ local function SafeToString(v)
   return result
 end
 
-local function NormalizeName(name)
-  local s = SafeToString(name)
-  if not s then return nil end
-  local ok, short = pcall(string.match, s, "^([^%-]+)")
-  if not ok then return nil end
-  return short or s
+-- Forever stores surnames in the realm component of UnitFullName.
+-- Check exact full identities before any legacy first-name fallback.
+local function GetTargetIdentityKeys()
+  local util = _G.KillOnSight_Util
+  local full = util and util:UnitPlayerName("target")
+  local key = util and util:PlayerKey(full)
+  -- No first-name fallback: two Forever characters may share a given name.
+  return key and {key} or {}
 end
 
 local function GetDataTables()
   local DB = _G.KillOnSight_DB
   if DB and DB.GetData then
-    local data = DB:GetData()
-    if data then
-      return data.players, data.guilds
-    end
+    local ok, data = pcall(DB.GetData, DB)
+    if ok and data then return data.players, data.guilds, data.honorPlayers end
   end
-  return nil, nil
+  return nil, nil, nil
+end
+
+local function IsListedTarget(list)
+  if not list then return false end
+  for _, key in ipairs(GetTargetIdentityKeys()) do
+    if list[key] then return true end
+  end
+  return false
 end
 
 local function IsKoSTarget()
   if InRestrictedInstance() then return false end
-  if not UnitExists("target") or not UnitIsPlayer("target") then return false end
-  local rawN, rawR = UnitName("target")
-  local n = SafeToString(rawN)
-  local realm = SafeToString(rawR)
-  local short = NormalizeName(n)
-  if not short then return false end
+  if U:ReadPublic(UnitExists,"target")~=true or U:ReadPublic(UnitIsPlayer,"target")~=true then return false end
+  return IsListedTarget(select(1, GetDataTables()))
+end
 
-  local players = select(1, GetDataTables())
-  if not players then return false end
-
-  local keyShort = short:lower()
-  if players[keyShort] then return true end
-
-  if realm then
-    local keyFull = (n .. "-" .. realm):lower()
-    if players[keyFull] then return true end
-  end
-
-  return false
+local function IsHonorTarget()
+  if InRestrictedInstance() then return false end
+  if U:ReadPublic(UnitExists,"target")~=true or U:ReadPublic(UnitIsPlayer,"target")~=true then return false end
+  local _, _, honor = GetDataTables()
+  return IsListedTarget(honor)
 end
 
 local function IsGuildKoSTarget()
   if InRestrictedInstance() then return false end
-  if not UnitExists("target") or not UnitIsPlayer("target") then return false end
-  local rawGuildName = GetGuildInfo("target")
-  local guildName = SafeToString(rawGuildName)
+  if U:ReadPublic(UnitExists,"target")~=true or U:ReadPublic(UnitIsPlayer,"target")~=true then return false end
+  local ok, rawGuildName = pcall(GetGuildInfo, "target")
+  local guildName = ok and SafeToString(rawGuildName)
   if not guildName then return false end
-
   local _, guilds = GetDataTables()
-  if not guilds then return false end
-
-  return guilds[guildName:lower()] ~= nil
+  return guilds and guilds[guildName:lower()] ~= nil or false
 end
 
 -- Overlay texture management
@@ -148,7 +138,10 @@ local function EnsureOverlay()
 end
 
 local function ApplyOverlay(mode)
-  local tex = EnsureOverlay()
+  -- Do not create new regions on Blizzard unit frames while locked down.
+  local locked=U:IsCombatBlocked()
+  local tex=OVERLAY_TEX
+  if not locked then tex=EnsureOverlay() end
   if not tex then return end
 
   if mode == "none" then
@@ -158,24 +151,27 @@ local function ApplyOverlay(mode)
 
   local anchor = OVERLAY_ANCHOR or GetTargetPortraitFrame() or tex
 
-  local w, h = GetOverlayBaseSize(anchor)
+  local w,h=64,64
+  if not locked then w,h=GetOverlayBaseSize(anchor) end
   local offsetX = 0
 
-  if mode == "rare" then
+  if mode == "rare" or mode == "bounty" then
     w = math.floor(w * 0.88 + 0.5)
     h = w
     offsetX = 4
   end
 
-  if mode == "elite" then
+  if mode == "elite" or mode == "honor" then
     w = math.floor(w * 0.94 + 0.5)
     h = w
     offsetX = 12
   end
 
-  tex:ClearAllPoints()
-  tex:SetPoint("CENTER", anchor, "CENTER", offsetX, 0)
-  if tex.SetSize then tex:SetSize(w, h) end
+  if not locked then
+    tex:ClearAllPoints()
+    tex:SetPoint("CENTER", anchor, "CENTER", offsetX, 0)
+    if tex.SetSize then tex:SetSize(w,h) end
+  end
 
   local function TryAtlas(list)
     if not tex.SetAtlas then return false end
@@ -183,7 +179,7 @@ local function ApplyOverlay(mode)
       local ok = pcall(function()
         tex:SetAtlas(a, false)
       end)
-      if ok then
+      if ok and (not C_Texture or not C_Texture.GetAtlasInfo or C_Texture.GetAtlasInfo(a)) then
         return true
       end
     end
@@ -192,7 +188,7 @@ local function ApplyOverlay(mode)
 
   local applied = false
 
-  if mode == "rare" then
+  if mode == "rare" or mode == "bounty" then
     applied = TryAtlas({
       "ui-hud-unitframe-target-portraiton-boss-rare-silver",
       "ui-hud-unitframe-target-portraiton-boss-rare-silver-2x",
@@ -217,7 +213,11 @@ local function ApplyOverlay(mode)
     end
   end
 
-  if tex.SetVertexColor then tex:SetVertexColor(1, 1, 1, 1) end
+  if tex.SetVertexColor then
+    if mode == "bounty" then tex:SetVertexColor(0.72, 0.45, 1, 1)
+    elseif mode == "honor" then tex:SetVertexColor(0.15, 1, 0.3, 1)
+    else tex:SetVertexColor(1, 1, 1, 1) end
+  end
   tex:Show()
 end
 
@@ -225,6 +225,7 @@ end
 -- On modern Retail unitframes, these textures are atlas-driven; calling :SetTexture()
 -- on them can break the entire TargetFrame (missing art / displaced regions).
 local function RestoreTargetFrameArt()
+  if InRestrictedInstance() or U:IsCombatBlocked() then return end
   if _G.TargetFrame_Update then
     pcall(_G.TargetFrame_Update, _G.TargetFrame)
   end
@@ -233,34 +234,26 @@ local function RestoreTargetFrameArt()
   end
 end
 
-local function IsArenaInstance()
-  if not IsInInstance then return false end
-  local ok, inInstance, instType = pcall(IsInInstance)
-  if not ok then return false end
-  if not inInstance then return false end
-  local okCmp, isArena = pcall(function() return instType == "arena" end)
-  return (okCmp and isArena) or false
-end
-
 local function Update()
-  local Core = _G.KillOnSight_Core
-  if Core and Core._bgDisabled and IsArenaInstance() then
+  if InRestrictedInstance() then
+    if OVERLAY_TEX then OVERLAY_TEX:Hide() end
+    return
+  end
+  if U:ReadPublic(UnitExists,"target")~=true then
     ApplyOverlay("none")
     RestoreTargetFrameArt()
     return
   end
 
-  if not UnitExists("target") then
-    ApplyOverlay("none")
-    RestoreTargetFrameArt()
-    return
-  end
-
-  if UnitIsPlayer("target") then
+  if U:ReadPublic(UnitIsPlayer,"target")==true then
     if IsKoSTarget() then
       ApplyOverlay("rare")
+    elseif IsHonorTarget() then
+      ApplyOverlay("honor")
     elseif IsGuildKoSTarget() then
       ApplyOverlay("elite")
+    elseif not InRestrictedInstance() and _G.KillOnSight_Bounty and _G.KillOnSight_Bounty:Get(_G.KillOnSight_Identity:UnitPlayerName("target")) and U:ReadPublic(UnitIsEnemy,"player","target")==true then
+      ApplyOverlay("bounty")
     else
       ApplyOverlay("none")
       RestoreTargetFrameArt()
@@ -273,6 +266,9 @@ local function Update()
   RestoreTargetFrameArt()
 end
 
+_G.KillOnSight_RefreshBountyPortrait = Update
+
+f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:RegisterEvent("PLAYER_TARGET_CHANGED")
@@ -283,6 +279,7 @@ f:RegisterEvent("UNIT_NAME_UPDATE")
 f:RegisterEvent("ADDON_LOADED")
 
 f:SetScript("OnEvent", function(_, event, arg1)
+  arg1=U:PublicValue(arg1)
   if event == "ADDON_LOADED" then
     if arg1 == "Blizzard_TargetingUI" or arg1 == "KillOnSight" then
       C_Timer.After(0.1, Update)
@@ -295,7 +292,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
   end
 
   Update()
-  if event == "PLAYER_TARGET_CHANGED" and UnitExists("target") and (not UnitIsPlayer("target")) then
+  if event == "PLAYER_TARGET_CHANGED" and not InRestrictedInstance() and U:ReadPublic(UnitExists,"target")==true and U:ReadPublic(UnitIsPlayer,"target")==false then
     C_Timer.After(0.15, Update)
     C_Timer.After(0.45, Update)
   end
