@@ -10,9 +10,24 @@ function Util:IsDisabledInstance()
   if type(IsInInstance) ~= "function" then return false end
   local ok, disabled = pcall(function()
     local inside = IsInInstance()
-    return inside == true
+    local public = _G.KillOnSight_Identity:PublicValue(inside)
+    return public ~= false and public ~= 0 -- unknown is blocked
   end)
   return not ok or disabled == true
+end
+
+function Util:PublicValue(value) return _G.KillOnSight_Identity:PublicValue(value) end
+function Util:ReadPublic(fn,...)
+  if type(fn)~="function" then return nil end
+  local ok,a,b,c=pcall(fn,...)
+  if ok then return self:PublicValue(a),self:PublicValue(b),self:PublicValue(c) end
+end
+function Util:IsCombatBlocked()
+  if type(InCombatLockdown)~="function" then return false end
+  local ok,v=pcall(InCombatLockdown)
+  if not ok then return true end
+  v=self:PublicValue(v)
+  return v~=false and v~=0
 end
 
 -- Compatibility alias for existing callers.

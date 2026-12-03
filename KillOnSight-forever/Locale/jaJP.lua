@@ -61,7 +61,7 @@ L.UI_SHARE_GUILD_LABEL = "KoSギルドを共有"
 L.UI_SHARE_HONOR_LABEL = "Honorを共有"
 L.UI_FLASH = "点滅"
 L.UI_GUILD = "ギルド"
-L.UI_FACTION = "Faction"
+L.UI_FACTION = "陣営"
 L.UI_INSTANCES = "インスタンスで通知"
 L.UI_ALERTS = "KoS / ギルド"
 L.UI_TARGETED_ALERTS_HEADING = "ターゲット警告"
@@ -81,7 +81,7 @@ L.UI_NEARBY_MINIMAL = "超ミニマル付近ウィンドウ"
 L.UI_NEARBY_ROWFADE = "行ごとのフェードタイマー"
 L.UI_NEARBY_ROWICONS = "行アイコン (クラス/髑髏)"
 L.UI_NEARBY_SCALE = "付近ウィンドウの倍率"
-L.UI_NEARBY_BACKGROUND = "Nearby Background"
+L.UI_NEARBY_BACKGROUND = "付近ウィンドウの背景"
 L.UI_NEARBY_NAME_FONT = "近くの名前のフォント"
 L.UI_NEARBY_NAME_SIZE = "近くの名前のサイズ"
 L.UI_NEARBY_MAX_ROWS = "近くの最大行数"
@@ -151,14 +151,14 @@ L.UI_NEARBY_SOUND = "付近リスト音"
 L.UI_ATTACKERS_TITLE = "攻撃者"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "メモ"
+L.UI_NOTE_EDIT = "メモを編集"
+L.UI_NOTE_SAVE = "保存"
+L.UI_NOTE_CLEAR = "クリア"
+L.UI_NOTE_CANCEL = "キャンセル"
+L.UI_NOTE_EMPTY = "（メモなし）"
+L.UI_IMPORTSPY_NONE = "Spy のインポート完了：新しい KoS 項目はありません。"
+L.UI_IMPORTSPY_RESULT = "Spy のインポート完了：%d 件追加、%d 件は登録済み。"
 L.UI_NOTES = "メモ"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "近くの検知は敵のネームプレートがOFFのため制限されています。完全な検知には敵ネームプレート（インターフェース > 名前）を有効にしてください。Vキーで切り替えできます。"
@@ -166,11 +166,11 @@ L.NEARBY_DISABLED_INSTANCE = "戦場とアリーナではNearbyは無効です�
 L.TT_SPEC_LOADING = "調査中…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "プロファイル"
+L.UI_PROFILE_NEW = "新規"
+L.UI_PROFILE_COPY = "コピー"
+L.UI_PROFILE_RESET = "リセット"
+L.UI_PROFILE_DELETE = "削除"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "新しいプロファイル名を入力:"
@@ -195,15 +195,15 @@ L.UI_HON_TAG = "Hon"
 L.UI_TARGETED_ALERT = "敵プレイヤーがあなたをターゲット中"
 L.UI_TARGETED_WARNING = "敵があなたをターゲット中: %s"
 
--- Enemy-targeting sound selector (English fallback where translation is pending).
-L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
-L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
-L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
-L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
-L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
-L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
-L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
-L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "ターゲット警告音"
+L.UI_TARGET_SOUND_PREVIEW = "試聴"
+L.UI_TARGET_SOUND_HIGH_THREAT = "高脅威（既定）"
+L.UI_TARGET_SOUND_NEARBY = "付近の検知"
+L.UI_TARGET_SOUND_RADAR = "レーダースキャン"
+L.UI_TARGET_SOUND_SIREN = "警告サイレン"
+L.UI_TARGET_SOUND_PULSE = "ダブルパルス"
+L.UI_TARGET_SOUND_CHIME = "警告チャイム"
 
 -- Profile actions and Guild-KoS removal labels.
 L.UI_PROFILE_EDIT = '編集'

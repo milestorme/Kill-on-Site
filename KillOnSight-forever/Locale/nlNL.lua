@@ -61,7 +61,7 @@ L.UI_SHARE_GUILD_LABEL = "KoS-gilde delen"
 L.UI_SHARE_HONOR_LABEL = "Honor delen"
 L.UI_FLASH = "Flitsen"
 L.UI_GUILD = "Gilde"
-L.UI_FACTION = "Faction"
+L.UI_FACTION = "Factie"
 L.UI_INSTANCES = "Melden in instances"
 L.UI_LAST_SEEN = "Laatst gezien"
 L.UI_CLASS = "Klasse"
@@ -78,7 +78,7 @@ L.UI_NEARBY_MINIMAL = "Ultra-minimaal nabij-venster"
 L.UI_NEARBY_ROWFADE = "Vervagtimers per rij"
 L.UI_NEARBY_ROWICONS = "Rijpictogrammen (klasse/schedel)"
 L.UI_NEARBY_SCALE = "Schaal van nabij-venster"
-L.UI_NEARBY_BACKGROUND = "Nearby Background"
+L.UI_NEARBY_BACKGROUND = "Achtergrond (in de buurt)"
 L.UI_NEARBY_NAME_FONT = "Lettertype van namen in de buurt"
 L.UI_NEARBY_NAME_SIZE = "Lettergrootte van namen in de buurt"
 L.UI_NEARBY_MAX_ROWS = "Max. regels in de buurt"
@@ -183,14 +183,14 @@ L.TT_LEVEL_FMT = "Niveau %s"
 L.UI_ATTACKERS_TITLE = "Aanvallers"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "Notitie"
+L.UI_NOTE_EDIT = "Notitie bewerken"
+L.UI_NOTE_SAVE = "Opslaan"
+L.UI_NOTE_CLEAR = "Wissen"
+L.UI_NOTE_CANCEL = "Annuleren"
+L.UI_NOTE_EMPTY = "(Geen notitie)"
+L.UI_IMPORTSPY_NONE = "Spy-import voltooid: geen nieuwe KoS-items gevonden."
+L.UI_IMPORTSPY_RESULT = "Spy-import voltooid: %d toegevoegd, %d bestonden al."
 L.UI_NOTES = "Notities"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "Dichtbij is beperkt omdat vijandelijke naamplaten UIT staan. Schakel vijandelijke naamplaten in (Interface > Namen) voor volledige detectie. Je kunt ze toggelen met de V-toets."
@@ -198,11 +198,11 @@ L.NEARBY_DISABLED_INSTANCE = "Nearby is uitgeschakeld in slagvelden en arena's."
 L.TT_SPEC_LOADING = "Inspecteren…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "Profielen"
+L.UI_PROFILE_NEW = "Nieuw"
+L.UI_PROFILE_COPY = "Kopiëren"
+L.UI_PROFILE_RESET = "Herstellen"
+L.UI_PROFILE_DELETE = "Verwijderen"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "Voer een naam in voor het nieuwe profiel:"
@@ -227,15 +227,15 @@ L.UI_HON_TAG = "Hon"
 L.UI_TARGETED_ALERT = "Vijand richt zich op jou"
 L.UI_TARGETED_WARNING = "VIJAND RICHT ZICH OP JOU: %s"
 
--- Enemy-targeting sound selector (English fallback where translation is pending).
-L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
-L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
-L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
-L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
-L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
-L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
-L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
-L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "Doelwitgeluid"
+L.UI_TARGET_SOUND_PREVIEW = "Voorbeeld"
+L.UI_TARGET_SOUND_HIGH_THREAT = "Hoge dreiging (standaard)"
+L.UI_TARGET_SOUND_NEARBY = "Detectie in de buurt"
+L.UI_TARGET_SOUND_RADAR = "Radarscan"
+L.UI_TARGET_SOUND_SIREN = "Waarschuwingssirene"
+L.UI_TARGET_SOUND_PULSE = "Dubbele puls"
+L.UI_TARGET_SOUND_CHIME = "Waarschuwingsbel"
 
 -- Profile actions and Guild-KoS removal labels.
 L.UI_PROFILE_EDIT = 'Bewerken'

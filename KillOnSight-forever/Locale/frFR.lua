@@ -182,14 +182,14 @@ L.TT_LEVEL_FMT = "Niveau %s"
 L.UI_ATTACKERS_TITLE = "Assaillants"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "Note"
+L.UI_NOTE_EDIT = "Modifier la note"
+L.UI_NOTE_SAVE = "Enregistrer"
+L.UI_NOTE_CLEAR = "Effacer"
+L.UI_NOTE_CANCEL = "Annuler"
+L.UI_NOTE_EMPTY = "(Aucune note)"
+L.UI_IMPORTSPY_NONE = "Import Spy terminé : aucune nouvelle entrée KoS."
+L.UI_IMPORTSPY_RESULT = "Import Spy terminé : %d ajoutées, %d déjà présentes."
 L.UI_NOTES = "Notes"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "La détection Proximité est limitée car les barres de nom ennemies sont DÉSACTIVÉES. Activez les barres de nom ennemies (Interface > Noms) pour une détection complète. Vous pouvez les basculer avec la touche V."
@@ -197,11 +197,11 @@ L.NEARBY_DISABLED_INSTANCE = "Nearby est désactivé dans les champs de bataille
 L.TT_SPEC_LOADING = "Inspection…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "Profils"
+L.UI_PROFILE_NEW = "Nouveau"
+L.UI_PROFILE_COPY = "Copier"
+L.UI_PROFILE_RESET = "Réinitialiser"
+L.UI_PROFILE_DELETE = "Supprimer"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "Entrez un nom pour le nouveau profil :"
@@ -226,15 +226,15 @@ L.UI_HON_TAG = "Hon"
 L.UI_TARGETED_ALERT = "Un ennemi vous cible"
 L.UI_TARGETED_WARNING = "UN ENNEMI VOUS CIBLE : %s"
 
--- Enemy-targeting sound selector (English fallback where translation is pending).
-L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
-L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
-L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
-L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
-L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
-L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
-L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
-L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "Son de ciblage"
+L.UI_TARGET_SOUND_PREVIEW = "Aperçu"
+L.UI_TARGET_SOUND_HIGH_THREAT = "Menace élevée (par défaut)"
+L.UI_TARGET_SOUND_NEARBY = "Détection à proximité"
+L.UI_TARGET_SOUND_RADAR = "Balayage radar"
+L.UI_TARGET_SOUND_SIREN = "Sirène d’alerte"
+L.UI_TARGET_SOUND_PULSE = "Double impulsion"
+L.UI_TARGET_SOUND_CHIME = "Carillon d’alerte"
 
 -- Profile actions and Guild-KoS removal labels.
 L.UI_PROFILE_EDIT = 'Modifier'

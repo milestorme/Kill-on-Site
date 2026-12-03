@@ -61,7 +61,7 @@ L.UI_SHARE_GUILD_LABEL = "Del KoS-guild"
 L.UI_SHARE_HONOR_LABEL = "Del Honor"
 L.UI_FLASH = "Blink"
 L.UI_GUILD = "Guild"
-L.UI_FACTION = "Faction"
+L.UI_FACTION = "Fraktion"
 L.UI_INSTANCES = "Notificér i instances"
 L.UI_LAST_SEEN = "Sidst set"
 L.UI_CLASS = "Klasse"
@@ -78,7 +78,7 @@ L.UI_NEARBY_MINIMAL = "Ultra-minimalt nær-vindue"
 L.UI_NEARBY_ROWFADE = "Fade-timere pr. række"
 L.UI_NEARBY_ROWICONS = "Rækkeikoner (klasse/kranie)"
 L.UI_NEARBY_SCALE = "Skala for nær-vindue"
-L.UI_NEARBY_BACKGROUND = "Nearby Background"
+L.UI_NEARBY_BACKGROUND = "Baggrund (i nærheden)"
 L.UI_NEARBY_NAME_FONT = "Skrifttype for navne i nærheden"
 L.UI_NEARBY_NAME_SIZE = "Skriftstørrelse for navne i nærheden"
 L.UI_NEARBY_MAX_ROWS = "Maks. rækker i nærheden"
@@ -186,14 +186,14 @@ L.TT_LEVEL_FMT = "Niveau %s"
 L.UI_ATTACKERS_TITLE = "Angribere"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "Note"
+L.UI_NOTE_EDIT = "Rediger note"
+L.UI_NOTE_SAVE = "Gem"
+L.UI_NOTE_CLEAR = "Ryd"
+L.UI_NOTE_CANCEL = "Annuller"
+L.UI_NOTE_EMPTY = "(Ingen note)"
+L.UI_IMPORTSPY_NONE = "Spy-import fuldført: ingen nye KoS-poster fundet."
+L.UI_IMPORTSPY_RESULT = "Spy-import fuldført: %d tilføjet, %d fandtes allerede."
 L.UI_NOTES = "Noter"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "Nearby er begrænset fordi Fjendtlige navneskilte er SLÅET FRA. Aktivér Fjendtlige navneskilte (Interface > Navne) for fuld registrering. Du kan skifte med V-tasten."
@@ -201,11 +201,11 @@ L.NEARBY_DISABLED_INSTANCE = "Nearby er deaktiveret i slagmarker og arenaer."
 L.TT_SPEC_LOADING = "Inspicerer…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "Profiler"
+L.UI_PROFILE_NEW = "Ny"
+L.UI_PROFILE_COPY = "Kopiér"
+L.UI_PROFILE_RESET = "Nulstil"
+L.UI_PROFILE_DELETE = "Slet"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "Indtast et navn til den nye profil:"
@@ -230,15 +230,15 @@ L.UI_HON_TAG = "Hon"
 L.UI_TARGETED_ALERT = "Fjende har dig som mål"
 L.UI_TARGETED_WARNING = "FJENDE HAR DIG SOM MÅL: %s"
 
--- Enemy-targeting sound selector (English fallback where translation is pending).
-L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
-L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
-L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
-L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
-L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
-L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
-L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
-L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "Lyd ved målretning"
+L.UI_TARGET_SOUND_PREVIEW = "Prøvelyt"
+L.UI_TARGET_SOUND_HIGH_THREAT = "Høj trussel (standard)"
+L.UI_TARGET_SOUND_NEARBY = "Registrering i nærheden"
+L.UI_TARGET_SOUND_RADAR = "Radarscanning"
+L.UI_TARGET_SOUND_SIREN = "Advarselssirene"
+L.UI_TARGET_SOUND_PULSE = "Dobbeltpuls"
+L.UI_TARGET_SOUND_CHIME = "Alarmklokke"
 
 -- Profile actions and Guild-KoS removal labels.
 L.UI_PROFILE_EDIT = 'Rediger'

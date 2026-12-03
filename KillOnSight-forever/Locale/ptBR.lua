@@ -129,7 +129,7 @@ L.STEALTH_DETECTED_TITLE = "Jogador furtivo detectado!"
 L.UI_STATS_TITLE = "Estatísticas de inimigos"
 L.UI_STATS_KOS_TAG = "KoS"
 L.UI_TAG_KOS = "KoS"
-L.UI_TAG_GUILD = "Guild"
+L.UI_TAG_GUILD = "Guilda"
 L.UI_STATS_KOS_ONLY = "Apenas KoS"
 L.UI_STATS_PVP_ONLY = "Apenas JxJ"
 L.UI_STATS_RESET = "Redefinir"
@@ -180,14 +180,14 @@ L.TT_LEVEL_FMT = "Nível %s"
 L.UI_ATTACKERS_TITLE = "Atacantes"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "Nota"
+L.UI_NOTE_EDIT = "Editar nota"
+L.UI_NOTE_SAVE = "Salvar"
+L.UI_NOTE_CLEAR = "Limpar"
+L.UI_NOTE_CANCEL = "Cancelar"
+L.UI_NOTE_EMPTY = "(Sem nota)"
+L.UI_IMPORTSPY_NONE = "Importação do Spy concluída: nenhuma nova entrada KoS encontrada."
+L.UI_IMPORTSPY_RESULT = "Importação do Spy concluída: %d adicionadas, %d já existentes."
 L.UI_NOTES = "Notas"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "O modo Próximos é limitado porque as Placas de Nome inimigas estão DESLIGADAS. Ative as Placas de Nome inimigas (Interface > Nomes) para detecção completa. Você pode alternar com a tecla V."
@@ -195,11 +195,11 @@ L.NEARBY_DISABLED_INSTANCE = "Nearby está desativado em campos de batalha e are
 L.TT_SPEC_LOADING = "Inspecionando…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "Perfis"
+L.UI_PROFILE_NEW = "Novo"
+L.UI_PROFILE_COPY = "Copiar"
+L.UI_PROFILE_RESET = "Redefinir"
+L.UI_PROFILE_DELETE = "Excluir"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "Digite um nome para o novo perfil:"
@@ -224,15 +224,15 @@ L.UI_HON_TAG = "Hon"
 L.UI_TARGETED_ALERT = "Inimigo mirando em você"
 L.UI_TARGETED_WARNING = "INIMIGO MIRANDO EM VOCÊ: %s"
 
--- Enemy-targeting sound selector (English fallback where translation is pending).
-L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
-L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
-L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
-L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
-L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
-L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
-L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
-L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "Som de seleção como alvo"
+L.UI_TARGET_SOUND_PREVIEW = "Prévia"
+L.UI_TARGET_SOUND_HIGH_THREAT = "Ameaça alta (padrão)"
+L.UI_TARGET_SOUND_NEARBY = "Detecção próxima"
+L.UI_TARGET_SOUND_RADAR = "Varredura de radar"
+L.UI_TARGET_SOUND_SIREN = "Sirene de alerta"
+L.UI_TARGET_SOUND_PULSE = "Pulso duplo"
+L.UI_TARGET_SOUND_CHIME = "Toque de alerta"
 
 -- Profile actions and Guild-KoS removal labels.
 L.UI_PROFILE_EDIT = 'Editar'

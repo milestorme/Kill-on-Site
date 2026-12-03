@@ -1,3 +1,28 @@
+## 4.1.0 - Guild Bounty and Revenge (WoW Forever)
+
+### Added
+- Native guild Bounty Board with a searchable, sortable split-pane layout, class colours and icons, target details, closed history, Claims and Leaderboard views.
+- Place bounties from Nearby, Stats or the Bounty Board; support multiple contributors, shared reasons, custom virtual points (including zero), and one-time or repeatable rewards.
+- Five configurable reward tiers: Annoyance (25), Ganker (50), Corpse Camper (100), Guild Nemesis (250) and Most Wanted (500).
+- Automatic confirmed killing-blow claims and manual claims with optional notes, timestamps and location when available. Creators or current rank 0/1 guild officers approve claims; self-claiming and self-approval are prohibited.
+- Edit or close your own offers while retaining previously approved rewards; track guild leaderboard points and completed bounty history.
+- Guild-scoped synchronisation with versioned withdrawals, roster validation, rate-limited messages and offline recovery of offers, claims and approvals from online guildmates. Recovered records are marked Cached until confirmed by their author.
+- Purple Bounty indicators in Nearby, target portraits and Stats, with existing alert precedence, Honor handling and full First Last identity matching.
+- Configurable verified-death tier suggestions and optional automatic bounty escalation (off by default); manually posted or claimed offers are never automatically replaced.
+- Local approved-bounty completion notices and optional guild announcements, with duplicate and historical replay protection.
+- Independent Revenge system with verified death-recap attribution, confirmed same-player killing blows, status in Stats and Bounty details, configurable sound and screen notices, optional Say/Party/Guild announcements and local screenshots.
+- Dedicated Bounty and Revenge settings, plus /kos bounty, /kos bounty sync, /kos bounty status and /kos bounty test commands.
+
+### Improved
+- Localised Bounty and Revenge across all 16 included locales; corrected 325 legacy translation entries for notes, profiles, targeting sounds, Spy import and selected labels.
+- Incremental bounty indexing, cached counts, visible-row rendering, reduced redundant refreshes and relay cleanup; reuse existing enemy detection without new permanent polling.
+- Hardened combat and secret-value handling for guild messages, incomplete rosters, identity, death recaps, targeting, stealth, portraits and protected chat. Deferred Nearby UI changes reuse the existing combat-end handler.
+
+### Compatibility and validation
+- WoW Forever 1.60.1 only for this package (Interface 16001). Existing SavedVariables are retained; Bounty uses KOSBounty3. Guildmates should update to the current release. No standalone Hitlist import.
+- Rewards are virtual points, not gold. Offline recovery requires an online guildmate with cached data; relayed records and client-reported claims are not independently authenticated.
+- The final regression candidate passed 131 isolated guild assertions in each of 16 locales (2,096 runs), plus mocked UI and safety tests. Live multiplayer, protected API behaviour and native-language review remain subject to in-game verification.
+
 ## 4.0.7 - Public crowd-control callout fix
 
 ### Fixed

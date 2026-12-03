@@ -86,7 +86,7 @@ L.UI_OPTIONS = "Options"
 
 L.UI_OPTIONS_TITLE = "Optionen"
 L.UI_REMOVE = "Remove"
-L.UI_SOUND = "Sound"
+L.UI_SOUND = "Ton"
 L.UI_ALERT_VOLUME = "Alarmlautstärke"
 L.UI_STEALTH = "Schleich-Erkennung"
 L.UI_STEALTH_ADD_NEARBY = "Versteckte zur Nah-Liste hinzufügen"
@@ -165,7 +165,7 @@ L.UI_NEARBY_SOUND = "Nearby list sound"
 L.UI_ADD = "Hinzufügen"
 L.UI_REMOVE = "Entfernen"
 L.UI_OPTIONS = "Optionen"
-L.UI_SOUND = "Sound"
+L.UI_SOUND = "Ton"
 L.UI_NAME = "Name"
 L.UI_ALERT_NEW = "Alarm bei neuem Feind in der Nähe"
 L.UI_STEALTH_CHAT = "Chat-Benachrichtigung"
@@ -183,14 +183,14 @@ L.UI_STATS_SORT_NAME = "Name"
 L.UI_ATTACKERS_TITLE = "Angreifer"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "Notiz"
+L.UI_NOTE_EDIT = "Notiz bearbeiten"
+L.UI_NOTE_SAVE = "Speichern"
+L.UI_NOTE_CLEAR = "Leeren"
+L.UI_NOTE_CANCEL = "Abbrechen"
+L.UI_NOTE_EMPTY = "(Keine Notiz)"
+L.UI_IMPORTSPY_NONE = "Spy-Import abgeschlossen – keine neuen KoS-Einträge gefunden."
+L.UI_IMPORTSPY_RESULT = "Spy-Import abgeschlossen: %d hinzugefügt, %d bereits vorhanden."
 L.UI_NOTES = "Notizen"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "In der Nähe ist eingeschränkt, weil gegnerische Namensplaketten AUS sind. Aktiviere gegnerische Namensplaketten (Interface > Namen) für volle Erkennung. Umschalten mit der Taste V."
@@ -198,11 +198,11 @@ L.NEARBY_DISABLED_INSTANCE = "Nearby ist in Schlachtfeldern und Arenen deaktivie
 L.TT_SPEC_LOADING = "Untersuche…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "Profile"
+L.UI_PROFILE_NEW = "Neu"
+L.UI_PROFILE_COPY = "Kopieren"
+L.UI_PROFILE_RESET = "Zurücksetzen"
+L.UI_PROFILE_DELETE = "Löschen"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "Gib einen Namen für das neue Profil ein:"
@@ -227,15 +227,15 @@ L.UI_HON_TAG = "Hon"
 L.UI_TARGETED_ALERT = "Gegner visiert dich an"
 L.UI_TARGETED_WARNING = "GEGNER VISIERT DICH AN: %s"
 
--- Enemy-targeting sound selector (English fallback where translation is pending).
-L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
-L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
-L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
-L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
-L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
-L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
-L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
-L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "Zielerfassungston"
+L.UI_TARGET_SOUND_PREVIEW = "Vorschau"
+L.UI_TARGET_SOUND_HIGH_THREAT = "Hohe Bedrohung (Standard)"
+L.UI_TARGET_SOUND_NEARBY = "Naherkennung"
+L.UI_TARGET_SOUND_RADAR = "Radarsuche"
+L.UI_TARGET_SOUND_SIREN = "Warnsirene"
+L.UI_TARGET_SOUND_PULSE = "Doppelimpuls"
+L.UI_TARGET_SOUND_CHIME = "Warnton"
 
 -- Profile actions and Guild-KoS removal labels.
 L.UI_PROFILE_EDIT = 'Bearbeiten'

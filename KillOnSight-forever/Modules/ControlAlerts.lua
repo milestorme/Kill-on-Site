@@ -35,11 +35,9 @@ end
 
 local function PrepareInput()
   if inputReady then return end
-  if InCombatLockdown and InCombatLockdown() then return end
+  if util:IsCombatBlocked() then return end
   if not inputFrame.EnableKeyboard or not inputFrame.SetPropagateKeyboardInput then return end
-  inputFrame:EnableKeyboard(true)
-  inputFrame:SetPropagateKeyboardInput(true)
-  inputReady = true
+  inputReady = pcall(function() inputFrame:EnableKeyboard(true); inputFrame:SetPropagateKeyboardInput(true) end)
   UpdateInputFrame()
 end
 
@@ -75,7 +73,7 @@ end
 
 local function ScanControlAuras()
   scanPending = false
-  if instanceDisabled then return end
+  if instanceDisabled or IsDisabledInstance() then return end
 
   local nextControls, uncertainGroups, announcements = {}, {}, {}
   for _, entry in ipairs(CONTROL_AURAS) do
@@ -150,7 +148,7 @@ inputFrame:SetScript("OnKeyDown", function()
   -- Use the current chat API directly rather than its deprecated wrapper.
   -- No timer, retry, synthetic input, or automatic send outside this handler.
   local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
-  if type(send) == "function" then send(messageToSend, "SAY") end
+  if type(send) == "function" then pcall(send,messageToSend,"SAY") end
 end)
 
 frame:SetScript("OnEvent", function(_, event, unit)
@@ -169,6 +167,7 @@ frame:SetScript("OnEvent", function(_, event, unit)
     return
   end
 
+  unit=util:PublicValue(unit)
   if event == "UNIT_AURA" and unit == "player" and not instanceDisabled then
     ScheduleScan()
   end

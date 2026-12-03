@@ -2,13 +2,20 @@
 -- Single source of truth for unit names and persistent player keys.
 local Identity = {}
 
+function Identity:PublicValue(value)
+  if type(issecretvalue)=="function" and issecretvalue(value) then return nil end
+  if type(issecrettable)=="function" and type(value)=="table" and issecrettable(value) then return nil end
+  return value
+end
+
 function Identity:IsForeverNames()
   if type(_G.RegionalUniqueNamesEnabled) ~= "function" then return false end
   local ok, enabled = pcall(_G.RegionalUniqueNamesEnabled)
-  return ok and enabled == true
+  return ok and self:PublicValue(enabled) == true
 end
 
 function Identity:NormalizePlayerName(name)
+  name = self:PublicValue(name)
   if type(name) ~= "string" then return nil end
   local ok, clean = pcall(function() return name:match("^%s*(.-)%s*$") end)
   if not ok or clean == "" then return nil end
@@ -20,7 +27,10 @@ function Identity:UnitPlayerName(unit)
   local function safe(fn, ...)
     if type(fn) ~= "function" then return nil, nil end
     local ok, a, b = pcall(fn, ...)
-    if ok and type(a) == "string" and a ~= "" then return a, b end
+    if ok then
+      a,b=self:PublicValue(a),self:PublicValue(b)
+      if type(a)=="string" and a~="" then return a,b end
+    end
   end
   local first, second = safe(_G.UnitFullName, unit)
   if self:IsForeverNames() then
@@ -59,6 +69,7 @@ function Identity:NameForUnitOr(unit, fallback)
 end
 
 function Identity:StatsKey(name)
+  name=self:PublicValue(name)
   if type(name) ~= "string" or name == "" then return nil end
   if self:IsForeverNames() then
     -- Legacy Forever realm separators represented the surname.

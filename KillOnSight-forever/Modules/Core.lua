@@ -1,8 +1,10 @@
+local T = _G.KillOnSight_BountyText or function(s) return s end
 -- Core.lua (Retail / Midnight only)
 local ADDON_NAME = ...
 local L = KillOnSight_L
 
 local Core = CreateFrame("Frame")
+local U = _G.KillOnSight_Util
 
 local function ShowWhatsNewOnce()
   local db = _G.KillOnSight_DB
@@ -84,7 +86,8 @@ local function IsInPvPInstance()
   if not IsInInstance then return false end
   local ok, inInstance, instType = pcall(IsInInstance)
   if not ok then return false end
-  if not inInstance then return false end
+  if U:PublicValue(inInstance)~=true then return false end
+  instType=U:PublicValue(instType)
   local okCmp, isPvP = pcall(function()
     return instType == "pvp" or instType == "arena"
   end)
@@ -97,7 +100,9 @@ local function IsInPvEInstance()
   -- that error on any comparison, even boolean truthiness checks.
   local ok, result = pcall(function()
     local inInstance, instType = IsInInstance()
-    if not inInstance then return false end
+    inInstance,instType=U:PublicValue(inInstance),U:PublicValue(instType)
+    if inInstance==false then return false end
+    if inInstance~=true then return true end
     if instType == "pvp" or instType == "arena" then return false end
     return true
   end)
@@ -263,25 +268,28 @@ if type(registerAddonMessagePrefix) == "function" then
 end
 
 local function AnnounceVersionToGuild()
-  local guildName = GetGuildInfo and GetGuildInfo("player")
+  if U:IsDisabledInstance() or U:IsCombatBlocked() then return end
+  local guildName = U:ReadPublic(GetGuildInfo,"player")
   if not guildName then
     sentVersionToGuild = nil
     return
   end
   if sentVersionToGuild == guildName or type(sendAddonMessage) ~= "function" then return end
-  sendAddonMessage(VERSION_PREFIX, ADDON_VERSION, "GUILD")
-  sentVersionToGuild = guildName
+  local ok,result=pcall(sendAddonMessage,VERSION_PREFIX,ADDON_VERSION,"GUILD")
+  if ok and U:PublicValue(result)~=false then sentVersionToGuild=guildName end
 end
 
 local function AnnounceVersionToGroup()
-  local grouped = (IsInRaid and IsInRaid()) or (IsInGroup and IsInGroup())
+  if U:IsDisabledInstance() or U:IsCombatBlocked() then return end
+  local raid=U:ReadPublic(IsInRaid)
+  local grouped = raid==true or U:ReadPublic(IsInGroup)==true
   if not grouped then
     sentVersionThisGroup = false
     return
   end
   if sentVersionThisGroup or type(sendAddonMessage) ~= "function" then return end
-  sendAddonMessage(VERSION_PREFIX, ADDON_VERSION, (IsInRaid and IsInRaid()) and "RAID" or "PARTY")
-  sentVersionThisGroup = true
+  local ok,result=pcall(sendAddonMessage,VERSION_PREFIX,ADDON_VERSION,raid==true and "RAID" or "PARTY")
+  if ok and U:PublicValue(result)~=false then sentVersionThisGroup=true end
 end
 
 local function AnnounceVersion()
@@ -365,6 +373,7 @@ local function Help()
   Print("Pruning policy (Stats): /kos statsprune on|off|maxdays N|maxentries N|now")
   Print("Tip: /kos statsprune   (with no args) prints current status")
   Print("Import from Spy: /kos importspy")
+  Print(T("Bounty")..": /kos bounty [sync|status|test]")
 end
 
 local function EnsureName(rest)
@@ -463,6 +472,16 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
     return
   end
 
+  if cmd == "bounty" or cmd == "bounties" then
+    local B=_G.KillOnSight_Bounty
+    if B then
+      if rest=="test" then B:SelfTest()
+      elseif rest=="sync" then B:RequestRoster(); B:RefreshRoster(); B:Hello(); B:Print(T("Sync requested."))
+      elseif rest=="status" then B:Print(T("%s; roster ready: %s; queued: %d; registered: %s; send error: %s"):format(tostring(B.scope),tostring(not not B:Ready()),#B.queue,tostring(B.registered),tostring(B.lastSendError or "none")))
+      else B:Open() end
+    end
+    return
+  end
   if cmd == "help" then return Help() end
   if cmd == "version" or cmd == "ver" then return ShowAddonVersion() end
   if cmd == "add" then return AddPlayer(rest) end
@@ -556,31 +575,33 @@ local function ResolveGuildForGuid(name, guid)
   end
   local cleanName = Clean(name)
   local function GuildFromUnit(unit)
-    if not unit or not UnitExists or not UnitExists(unit) then return nil end
-    if guid and UnitGUID and UnitGUID(unit) ~= guid then return nil end
+    unit=U:PublicValue(unit)
+    if type(unit)~="string" or U:ReadPublic(UnitExists,unit)~=true then return nil end
+    if guid and U:SafePublicGUID(U:ReadPublic(UnitGUID,unit))~=guid then return nil end
     if (not guid) and cleanName and UnitName then
       local un = _G.KillOnSight_Util:UnitPlayerName(unit)
       if not un or Clean(un) ~= cleanName then return nil end
     end
-    local g = GetGuildInfo and GetGuildInfo(unit)
+    local g = U:ReadPublic(GetGuildInfo,unit)
     if g and g ~= '' then return g end
     return nil
   end
   local g = GuildFromUnit('target') or GuildFromUnit('mouseover') or GuildFromUnit('focus')
   if g then return g end
   if C_NamePlate and C_NamePlate.GetNamePlates then
-    local plates = C_NamePlate.GetNamePlates()
-    if plates then
+    local plates = U:ReadPublic(C_NamePlate.GetNamePlates)
+    if type(plates)=="table" then
       for i=1,#plates do
-        local unit = plates[i] and plates[i].namePlateUnitToken
+        local plate=U:PublicValue(plates[i])
+        local unit = plate and U:PublicValue(plate.namePlateUnitToken)
         g = GuildFromUnit(unit)
         if g then return g end
       end
     end
   end
-  if IsInGroup and IsInGroup() then
-    if IsInRaid and IsInRaid() then
-      local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+  if U:ReadPublic(IsInGroup)==true then
+    if U:ReadPublic(IsInRaid)==true then
+      local n = U:ReadPublic(GetNumGroupMembers) or 0
       for i=1,n do
         g = GuildFromUnit('raid'..i)
         if g then return g end
@@ -599,6 +620,7 @@ end
 -- We retry periodically and enrich existing entries when guild becomes available.
 local guildResolveTicker
 local function ResolvePendingGuilds()
+  if U:IsDisabledInstance() then return end
   local DB = _G.KillOnSight_DB
   if not DB or not DB.GetLastAttackers then return end
   local list = DB:GetLastAttackers()
@@ -670,6 +692,7 @@ Core:SetScript("OnEvent", function(self, event, ...)
   end
 
   if event == "PLAYER_LOGIN" then
+    if _G.KillOnSight_Bounty then _G.KillOnSight_Bounty:Start() end
     ShowWhatsNewOnce()
     AnnounceVersion()
     return
@@ -681,20 +704,37 @@ Core:SetScript("OnEvent", function(self, event, ...)
   end
 
   if event == "GUILD_ROSTER_UPDATE" then
+    local B=_G.KillOnSight_Bounty; if B then B:RefreshRoster(); if not B.helloAt then B:Hello() end; B:Pump() end
     AnnounceVersionToGuild()
     return
   end
 
   if event == "CHAT_MSG_ADDON" then
-    local prefix, message = ...
+    local prefix, message, channel, sender = ...
+    prefix,message,channel,sender=U:PublicValue(prefix),U:PublicValue(message),U:PublicValue(channel),U:PublicValue(sender)
+    if type(prefix)~="string" or type(message)~="string" then return end
+    local B=_G.KillOnSight_Bounty; if B and prefix==B.prefix then B:Receive(prefix,message,channel,sender); return end
     if prefix == VERSION_PREFIX then CheckPeerVersion(message) end
     return
   end
 
 
+  if event == "PLAYER_REGEN_ENABLED" then
+    local N=GetNearby(); if N and N.FlushCombatChanges then N:FlushCombatChanges() end
+    local B=_G.KillOnSight_Bounty; if B then if not B:Ready() then B:RefreshRoster(); B:RequestRoster() end; if not B.helloAt then B:Hello() end; B:Pump(); B:ResumePortrait() end
+    AnnounceVersion()
+    return
+  end
+  if event == "PLAYER_GUILD_UPDATE" then
+    local B=_G.KillOnSight_Bounty; if B then B:RefreshRoster(); B:RequestRoster(); if not B.helloAt then B:Hello() end; B:Pump() end
+    return
+  end
   if event == "PLAYER_ENTERING_WORLD" then
+    local B=_G.KillOnSight_Bounty; if B and B.started then B:RefreshRoster(); if not B:Ready() then B:RequestRoster() end; if not B.helloAt then B:Hello() end; B:Pump() end
     ApplyPvPInstanceDisableState(IsInPvPInstance())
     ApplyPvEInstanceDisableState(IsInPvEInstance())
+    if B then B:ResumePortrait() end
+    AnnounceVersion()
     if Core._bgDisabled then return end
     if Detector and not Core._instDisabled then Detector:ObserveUnit("target", nil, "world_enter") end
     if GUI then GUI:RefreshAll() end
@@ -729,7 +769,7 @@ Core:SetScript("OnEvent", function(self, event, ...)
     local mouseGUID
     if UnitGUID then
       local ok, value = pcall(UnitGUID, "mouseover")
-      if ok and type(value) == "string" and value ~= "" then mouseGUID = value end
+      if ok then mouseGUID=U:SafePublicGUID(value) end
     end
     if mouseGUID and GetTime then
       local ok, now = pcall(GetTime)
@@ -765,7 +805,8 @@ Core:SetScript("OnEvent", function(self, event, ...)
       ApplyPvEInstanceDisableState(false)
     end
     if Core._bgDisabled then return end
-    local unit = ...
+    local unit = U:PublicValue((...))
+    if type(unit)~="string" then return end
     if Detector and not Core._instDisabled then Detector:ObserveUnit(unit, nil, "nameplate_added") end
     return
   end
@@ -778,8 +819,8 @@ Core:SetScript("OnEvent", function(self, event, ...)
       ApplyPvEInstanceDisableState(false)
     end
     if Core._bgDisabled then return end
-    local unit = ...
-    if Detector and Detector.OnNameplateRemoved and unit then
+    local unit = U:PublicValue((...))
+    if Detector and Detector.OnNameplateRemoved and type(unit)=="string" then
       Detector:OnNameplateRemoved(unit)
     end
     return
@@ -794,6 +835,8 @@ Core:SetScript("OnEvent", function(self, event, ...)
     end
     if Core._bgDisabled then return end
     local unit, castGUID, spellID = ...
+    unit,spellID=U:PublicValue(unit),U:PublicValue(spellID)
+    if type(unit)~="string" then return end
     if event == "UNIT_SPELLCAST_SUCCEEDED" and Detector and Detector.OnStealthSpellCast then
       Detector:OnStealthSpellCast(unit, spellID)
     end
@@ -811,6 +854,8 @@ end
 
 SafeRegisterEvent("ADDON_LOADED")
 SafeRegisterEvent("PLAYER_LOGIN")
+SafeRegisterEvent("PLAYER_REGEN_ENABLED")
+SafeRegisterEvent("PLAYER_GUILD_UPDATE")
 SafeRegisterEvent("CHAT_MSG_ADDON")
 SafeRegisterEvent("GROUP_ROSTER_UPDATE")
 SafeRegisterEvent("GUILD_ROSTER_UPDATE")

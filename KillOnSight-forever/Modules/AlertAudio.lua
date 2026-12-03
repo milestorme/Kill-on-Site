@@ -8,9 +8,11 @@ function KillOnSight_AlertAudio:Play(kind)
   volume = math.max(0, math.min(100, volume))
   if volume == 0 then return end
   local level = math.max(1, math.min(10, math.floor(volume / 10 + 0.5)))
-  if kind ~= "kos" and kind ~= "nearby" and kind ~= "stealth" and kind ~= "targeted" then return end
+  if kind ~= "kos" and kind ~= "nearby" and kind ~= "stealth" and kind ~= "targeted" and kind ~= "revenge" then return end
   local soundKind = kind
-  if kind == "targeted" then
+  if kind == "revenge" then
+    soundKind = "target-chime"
+  elseif kind == "targeted" then
     local choice = prof and prof.targetedSoundChoice or "high-threat"
     if choice == "nearby" then
       soundKind = "nearby"

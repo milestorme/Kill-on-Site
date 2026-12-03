@@ -2,7 +2,7 @@
 ## Title: Kill on Sight: Forever
 ## Notes: W-PvP awareness for WoW Forever 1.60.1
 ## Author: Milestorme
-## Version: 4.0.7
+## Version: 4.1.0
 ## Category: Combat
 ## IconTexture: Interface/AddOns/KillOnSight/icon.tga
 ## SavedVariables: KillOnSightDB
@@ -27,6 +27,7 @@ Locale\jaJP.lua
 Locale\nlNL.lua
 Locale\daDK.lua
 Locale\plPL.lua
+Locale\Bounty.lua
 
 Midnight_Init.lua
 
@@ -47,5 +48,14 @@ Modules\Minimap.lua
 Modules\Portrait.lua
 Modules\SpyImport.lua
 Modules\Midnight_Stats.lua
+Modules\Bounty\Core.lua
+Modules\Bounty\Database.lua
+Modules\Bounty\Claims.lua
+Modules\Bounty\Sync.lua
+Modules\Bounty\UI.lua
+Modules\Bounty\DeathRecap.lua
+Modules\Bounty\Progress.lua
+Modules\Bounty\Revenge.lua
+Modules\Bounty\Tests.lua
 Modules\Core.lua
 

@@ -69,9 +69,9 @@ local function IsGroupOrSelfByName(name)
     return util:PlayerKey(util:UnitPlayerName(unit)) == key
   end
   if same("player") then return true end
-  if IsInGroup and IsInGroup() then
-    if IsInRaid and IsInRaid() then
-      for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do
+  if guard:ReadPublic(IsInGroup)==true then
+    if guard:ReadPublic(IsInRaid)==true then
+      for i = 1, (guard:ReadPublic(GetNumGroupMembers) or 0) do
         if same("raid"..i) then return true end
       end
     else
@@ -177,7 +177,7 @@ local function PopEngagementForName(name)
   return nil
 end
 
-local function TouchOutcome(kind, nameHint, maxAge, guidHint)
+local function TouchOutcome(kind, nameHint, maxAge, guidHint, verified)
   if Disabled() then return end
   local DB = GetDB()
   if not DB then return end
@@ -200,7 +200,7 @@ local function TouchOutcome(kind, nameHint, maxAge, guidHint)
   else
     name, classFile, guild, guid = PopMostRecentEngagement(maxAge)
   end
-  if not name or name == "" then return end
+  if not name or name == "" or IsGroupOrSelfByName(name) then return end
   guid = PublicGUID(guid)
 
   -- Hard safety: never create stats records for non-player GUIDs.
@@ -220,8 +220,12 @@ local function TouchOutcome(kind, nameHint, maxAge, guidHint)
 
   if kind == "win" then
     if DB.StatsAddWin then DB:StatsAddWin(name) end
+    if verified and _G.KillOnSight_Bounty then
+      local B=_G.KillOnSight_Bounty; B:OnConfirmedKill(name,guid); B:CheckRevenge(name,guid)
+    end
   else
     if DB.StatsAddLoss then DB:StatsAddLoss(name) end
+    if verified and _G.KillOnSight_Bounty then _G.KillOnSight_Bounty:RememberDeath(name,guid) end
   end
 
   -- Resolve (adds exactly one SeenEncounter) if we have a GUID, otherwise just add one.
@@ -245,7 +249,14 @@ function Stats:OnEvent(event, ...)
   end
 
   if event == "PLAYER_DEAD" then
-    TouchOutcome("loss", nil, 60)
+    local B=_G.KillOnSight_Bounty
+    local recap=B and B:ReadDeathRecap()
+    if recap then
+      -- GUID match preferred; existing encounter identity resolves partial names.
+      TouchOutcome("loss", recap.name, nil, recap.guid, true)
+    else
+      TouchOutcome("loss", nil, 60)
+    end
     return
   end
 end
@@ -282,13 +293,14 @@ petFrame:SetScript("OnEvent", function(_, event, ...)
   local a, b = ...
   if event == "PARTY_KILL" then
     local playerGUID = SafeGUID("player")
+    local petGUID = SafeGUID("pet")
     local killer = PublicGUID(a)
     local victim = PublicGUID(b)
     if victim then confirmedKills[victim] = Clock() end
     -- PARTY_KILL supplies attacker and victim GUIDs. Only credit the player's
     -- own kill, and resolve the exact victim rather than a recent engagement.
-    if playerGUID and killer == playerGUID and IsPlayerGUID(victim) then
-      TouchOutcome("win", nil, nil, victim)
+    if killer and ((playerGUID and killer == playerGUID) or (petGUID and killer == petGUID)) and IsPlayerGUID(victim) then
+      TouchOutcome("win", nil, nil, victim, true)
       recentPlayerWins[#recentPlayerWins + 1] = Clock()
     end
     return

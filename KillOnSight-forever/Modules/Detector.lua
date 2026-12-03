@@ -1,9 +1,11 @@
+local T = _G.KillOnSight_BountyText or function(s) return s end
 -- Detector.lua
 -- Unit-based detection and notification routing (Retail / Midnight only).
 -- No CLEU dependency; relies on nameplates/target/mouseover/unit-scoped events.
 
 local ADDON_NAME = ...
 local L = KillOnSight_L
+local U = _G.KillOnSight_Util
 
 local DEFAULT_NEARBY_MAX_YARDS = 60
 local FORCE_NEARBY_MAX_MULT = 1.5 -- allow a bit more distance for "high confidence" promotions
@@ -116,8 +118,9 @@ local function UnitHasStealthAura(unit)
     for i = 1, #STEALTH_AURA_SPELLIDS do
       local id = STEALTH_AURA_SPELLIDS[i]
       local ok, aura = pcall(auraLookup, unit, id)
-      if ok and aura then
-        return true, (aura.name or (GetSpellInfo and GetSpellInfo(id))) or "Stealth"
+      if ok then aura=U:PublicValue(aura) else aura=nil end
+      if type(aura)=="table" then
+        return true, (U:PublicValue(aura.name) or U:ReadPublic(GetSpellInfo,id)) or "Stealth"
       end
     end
   end
@@ -225,6 +228,7 @@ local function GetUnitGuild(unit)
   if not GetGuildInfo then return end
   local ok, g = pcall(GetGuildInfo, unit)
   if not ok then return nil end
+  g=U:PublicValue(g)
   local okCmp, result = pcall(function()
     if type(g) ~= "string" then return nil end
     if g == "" then return nil end
@@ -239,6 +243,7 @@ local function GetUnitNameSafe(unit)
   if not UnitName then return nil end
   local ok, raw = pcall(UnitName, unit)
   if not ok then return nil end
+  raw=U:PublicValue(raw)
   -- raw may be a tainted "secret" string; tostring does NOT untaint it.
   -- Wrap ALL comparisons and operations in pcall.
   local okCheck, result = pcall(function()
@@ -255,6 +260,7 @@ local function GetUnitFullNameSafe(unit)
   if not UnitFullName then return nil, nil end
   local ok, n, r = pcall(UnitFullName, unit)
   if not ok then return nil, nil end
+  n,r=U:PublicValue(n),U:PublicValue(r)
   local okN, name = pcall(function()
     if type(n) ~= "string" then return nil end
     if n == "" then return nil end
@@ -376,9 +382,9 @@ function Detector:OnStealthSpellCast(unit, spellID)
   local info
   local okLive, live = pcall(function()
     if not UnitExists(unit) or not UnitIsPlayer(unit) or not UnitIsEnemy("player", unit) then return nil end
-    local name, guid = UnitName(unit), UnitGUID(unit)
+    local name, guid = U:UnitPlayerName(unit), U:SafePublicGUID(U:ReadPublic(UnitGUID,unit))
     if type(name) ~= "string" or name == "" or type(guid) ~= "string" then return nil end
-    local _, classFile = UnitClass(unit)
+    local _, classFile = U:ReadPublic(UnitClass,unit)
     return { name = CanonicalName(name), guid = guid, classFile = classFile, guild = GetUnitGuild(unit) }
   end)
   if okLive then info = live end
@@ -562,27 +568,17 @@ end
 -- unit token here; source is diagnostic context only and never changes results.
 -- Keep the work synchronous so transient nameplate tokens are read while valid.
 function Detector:ObserveUnit(unit, forceNearby, source)
-  if not unit or unit == "" then return end
+  unit=U:PublicValue(unit)
+  if type(unit)~="string" or unit=="" then return end
   -- Hard gate: never run detection inside Delves/dungeons/raids/scenarios.
   if _IsDisabledInstance() then return end
-  if UnitExists and not UnitExists(unit) then return end
+  if UnitExists and U:ReadPublic(UnitExists,unit)~=true then return end
 
   local DB = GetDB()
   local Notifier = GetNotifier()
   if not DB or not Notifier then return end
 
-  local guid = nil
-  if UnitGUID then
-    local okG, rawGuid = pcall(UnitGUID, unit)
-    if okG then
-      local okV, validGuid = pcall(function()
-        if type(rawGuid) ~= "string" then return nil end
-        if rawGuid == "" then return nil end
-        return rawGuid
-      end)
-      if okV then guid = validGuid end
-    end
-  end
+  local guid = U:SafePublicGUID(U:ReadPublic(UnitGUID,unit))
   local name = GetUnitNameSafe(unit)
   if not name then return end
   -- Use the same unit identity as the rest of the addon.
@@ -596,7 +592,7 @@ function Detector:ObserveUnit(unit, forceNearby, source)
   local isPlayerUnit = false
   if UnitIsPlayer then
     local okP, p = pcall(UnitIsPlayer, unit)
-    isPlayerUnit = (okP and p and true) or false
+    isPlayerUnit = okP and U:PublicValue(p)==true or false
   end
   local isPlayerGUID = false
   if guid then
@@ -608,7 +604,7 @@ function Detector:ObserveUnit(unit, forceNearby, source)
   -- right as the nameplate appears. Prefer friend/enemy APIs and fall back to GUID-based assumptions.
   -- All WoW API boolean returns can be tainted in instances; wrap in pcall.
   local isHostile = nil
-  pcall(function()
+  local hostileReadOK=pcall(function()
     if UnitIsEnemy then
       local e = UnitIsEnemy('player', unit)
       if e ~= nil then isHostile = e and true or false; return end
@@ -622,6 +618,7 @@ function Detector:ObserveUnit(unit, forceNearby, source)
       if ca ~= nil then isHostile = ca and true or false; return end
     end
   end)
+  if not hostileReadOK then return end
   if isHostile == nil and isPlayerGUID and tostring(unit):match('^nameplate') then
     isHostile = true
   end
@@ -640,6 +637,7 @@ function Detector:ObserveUnit(unit, forceNearby, source)
   local classFile = nil
   if isPlayerUnit and UnitClass then
     local okClass, _, classToken = pcall(UnitClass, unit)
+    classToken=U:PublicValue(classToken)
     if okClass and type(classToken) == "string" then
       classFile = classToken
     end
@@ -651,7 +649,7 @@ function Detector:ObserveUnit(unit, forceNearby, source)
   local statsIdentityName = name
   local updateStats = isEnemyPlayer and ShouldUpdateMouseoverStats(unit, guid, name, classFile, guild)
   local withinNearbyRange = IsWithinNearbyRange(unit, forceNearby)
-  local factionGroup = isEnemyPlayer and UnitFactionGroup and UnitFactionGroup(unit) or nil
+  local factionGroup = isEnemyPlayer and U:ReadPublic(UnitFactionGroup,unit) or nil
   local writeStats = (isEnemyPlayer and (updateStats or (withinNearbyRange and factionGroup and factionGroup ~= ""))) and true or false
   if writeStats and DB.NoteEnemySeen then
     DB:NoteEnemySeen(name, classFile, guild, guid, factionGroup)
@@ -713,6 +711,12 @@ function Detector:ObserveUnit(unit, forceNearby, source)
     if not honorEntry then guildEntry = DB:LookupGuild(guild) end
   end
 
+  local B=_G.KillOnSight_Bounty
+  local bounty
+  if isEnemyPlayer and withinNearbyRange and not playerEntry and not guildEntry and B then
+    if not honorEntry and DB.LookupHonor then honorEntry=DB:LookupHonor(name) end
+    if not honorEntry then bounty=B:Get(name) end
+  end
   -- Nearby list population (hostile players)
   if isEnemyPlayer then
     if withinNearbyRange then
@@ -721,6 +725,8 @@ function Detector:ObserveUnit(unit, forceNearby, source)
         kosType = playerEntry.type or (L and L.KOS) or "KoS"
       elseif guildEntry then
         kosType = guildEntry.type or (L and L.GUILD_KOS) or "Guild"
+      elseif bounty then
+        kosType = "Bounty"
       end
 
       local Nearby = GetNearby()
@@ -764,6 +770,14 @@ function Detector:ObserveUnit(unit, forceNearby, source)
         Notifier:NotifyGuild(guildEntry.type or (L and L.GUILD_KOS) or "Guild", name, guild, guildEntry.reason)
       end
       return
+    end
+  end
+  if bounty and B:AlertsEnabled() then
+    local nearby=GetNearby()
+    if nearby and nearby.HasBountyPresence and nearby:HasBountyPresence(name) and nearby.ConsumeKoSGuildAnnouncement then
+      local chat,strong=nearby:ConsumeKoSGuildAnnouncement(name,"Bounty")
+      if chat then Notifier:Chat("|cffb478ff["..T("Bounty").."]|r "..T("%s — %d contributor(s), %d pts"):format(name,bounty.count,bounty.points)) end
+      if strong then Notifier:Sound(); Notifier:Flash() end
     end
   end
 end

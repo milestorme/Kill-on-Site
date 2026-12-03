@@ -1,3 +1,4 @@
+local T = _G.KillOnSight_BountyText or function(s) return s end
 -- GUI.lua (Retail / Midnight only)
 local ADDON_NAME = ...
 local L = KillOnSight_L
@@ -731,6 +732,9 @@ local function BuildStats(opts)
   local stats = data.statsPlayers or {}
   local kosPlayers = (data and data.players) or {}
   local guilds = (data and data.guilds) or {}
+  local bounty = _G.KillOnSight_Bounty
+  local bountyIndex = bounty and bounty.index
+  local hasBounties = bountyIndex and next(bountyIndex) ~= nil
   local foreverNames = util and util.IsForeverNames and util:IsForeverNames() or false
   local hasGuild = (DB and DB.HasGuild) and function(g) return DB:HasGuild(g) end or function() return false end
 
@@ -839,6 +843,12 @@ local function BuildStats(opts)
         else
           if isKos then nameText = nameText .. " |cffff0000[KoS]|r" end
           if isGuild then nameText = nameText .. " |cffffd000[Guild]|r" end
+        end
+
+        -- Active Bounty is independent of personal KoS and Guild tags in Stats.
+        -- Use the canonical full-name key; legacy rows can fall back to the display name.
+        if hasBounties and (bountyIndex[k] or bounty:Get(displayName)) then
+          nameText = nameText .. " |cffb478ff["..T("Bounty").."]|r"
         end
 
         local seenN = tonumber(e.seenCount or 0) or 0
@@ -990,7 +1000,7 @@ end
   frame.tabPanels = {}
 
   local DEFAULT_W, DEFAULT_H = 640, 440
-  local STATS_W, STATS_H = 980, 520
+  local STATS_W, STATS_H = 1030, 520
   local OPTIONS_W, OPTIONS_H = math.floor((DEFAULT_W * 1.10) + 0.5), DEFAULT_H
 
   function frame:LayoutTabs()
@@ -1040,6 +1050,10 @@ end
         self._wasSize = { self:GetWidth(), self:GetHeight() }
       end
       self:SetSize(STATS_W, STATS_H)
+    elseif id == 7 then
+      if not self._wasSize then self._wasSize={self:GetWidth(),self:GetHeight()} end
+      self:SetSize(1060,620)
+      if not self.tabPanels[7] then self.tabPanels[7]=_G.KillOnSight_Bounty:CreatePanel(self) end
     elseif id == 5 then
       if not self._wasSize then
         self._wasSize = { self:GetWidth(), self:GetHeight() }
@@ -1060,6 +1074,8 @@ end
         self.title:SetText(L.UI_STATS_TITLE)
       elseif id == 3 and L and L.UI_ATTACKERS_TITLE then
         self.title:SetText(L.UI_ATTACKERS_TITLE)
+      elseif id == 7 then
+        self.title:SetText("KillOnSight - "..T("Bounty"))
       elseif id == 5 and L and L.UI_OPTIONS_TITLE then
         self.title:SetText(L.UI_OPTIONS_TITLE)
       elseif L and L.UI_TITLE then
@@ -1069,7 +1085,7 @@ end
 
     -- Hide logo on Options tab only
     if self.logo and self.logo.SetShown then
-      self.logo:SetShown(id ~= 5)
+      self.logo:SetShown(id ~= 5 and id ~= 7)
     elseif self.logo then
       if id == 5 then self.logo:Hide() else self.logo:Show() end
     end
@@ -1102,7 +1118,8 @@ end
   end
 
   -- Tab layout: place tabs BELOW the frame (so they don't overlap the window content)
-  local tabs = {t1, t2, t3, t4, t6, t5}
+  local t7 = MakeTab(frame, 7, T("Bounty"))
+  local tabs = {t1, t2, t3, t4, t6, t7, t5}
   frame.tabs = tabs
   frame:LayoutTabs()
 
@@ -1543,7 +1560,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   end)
 
   local sList = CreateScrollList(pStats, {
-    {key="name", title=L.UI_NAME, width=220},
+    {key="name", title=L.UI_NAME, width=270},
     {key="guild", title=L.UI_GUILD, width=170},
     {key="seen", title=(L.UI_STATS_SEEN or "Seen"), width=60},
     {key="lastSeen", title=L.UI_LAST_SEEN, width=150},
@@ -1584,6 +1601,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   local lSeen  = AddInfoLine(6, (L.UI_STATS_SEEN or "Seen"))
   local lW     = AddInfoLine(7, (L.UI_STATS_WINS or "Wins"))
   local lL     = AddInfoLine(8, (L.UI_STATS_LOSES or "Losses"))
+  local lRevenge = AddInfoLine(9, T("Revenge")); lRevenge:SetText("")
 
   local btnAdd = MakeButton(dPane, (L.UI_ADD_KOS or "Add KoS"), 170, 22)
   btnAdd:SetPoint("BOTTOM", dPane, "BOTTOM", 0, 44)
@@ -1597,6 +1615,13 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   local btnGuildKos = MakeButton(dPane, (L.UI_ADD_GUILD_KOS), 170, 22)
   btnGuildKos:SetPoint("BOTTOM", dPane, "BOTTOM", 0, 96)
 
+  local btnBounty = MakeButton(dPane, T("Place Bounty"), 170, 22)
+  btnBounty:SetPoint("BOTTOM", dPane, "BOTTOM", 0, 148)
+  btnBounty:SetScript("OnClick",function()
+    local key=pStats._selected or (pStats._list and pStats._list.selectedKey)
+    local e=key and (DB:GetData().statsPlayers or {})[key]
+    if e then _G.KillOnSight_Bounty:Open(e.fullName or key or e.name) end
+  end)
   local btnShareStats = MakeButton(dPane, L.UI_SHARE or "Share", 170, 22)
   btnShareStats:SetPoint("BOTTOM", dPane, "BOTTOM", 0, 122)
   btnShareStats:Disable()
@@ -1637,6 +1662,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
       lSeen:SetText((L.UI_STATS_SEEN or "Seen") .. ": -")
       lW:SetText((L.UI_STATS_WINS or "Wins") .. ": -")
       lL:SetText((L.UI_STATS_LOSES or "Losses") .. ": -")
+      lRevenge:SetText("")
       btnAdd:Disable()
       btnRem:Disable()
       btnHonor:Disable()
@@ -1695,6 +1721,9 @@ local factionLabel = "-"
     lSeen:SetText((L.UI_STATS_SEEN or "Seen") .. ": " .. tostring(seenN))
     lW:SetText((L.UI_STATS_WINS or "Wins") .. ": " .. tostring(e.wins or 0))
     lL:SetText((L.UI_STATS_LOSES or "Losses") .. ": " .. tostring(e.loses or 0))
+    local bounty=_G.KillOnSight_Bounty
+    local prefs=bounty and bounty:RevengePrefs() or {}
+    lRevenge:SetText(bounty and prefs.stats~=false and bounty:RevengeStatus(name,e.guid) or "")
 
     local has = (DB.HasPlayer and DB:HasPlayer(name))
     if has then
@@ -2740,6 +2769,22 @@ function GUI:RefreshAll()
     frame._attackersPanel._list:SetData(BuildLastAttackers())
     if frame._attackersPanel._UpdateButtons then frame._attackersPanel:_UpdateButtons() end
   end
+end
+
+-- Do not build historical Stats rows while the window or Stats tab is hidden.
+-- ShowTab/Show already refresh against the current Bounty index when reopened.
+function GUI:RefreshBountyTags()
+  if frame and frame:IsShown() and frame.activeTab == 4 then
+    self:RefreshAll()
+  end
+end
+
+function GUI:OpenBounty(name)
+  self:Show()
+  for _,t in ipairs(frame.tabs) do t:SetSelected(t:GetID()==7) end
+  frame:ShowTab(7)
+  local p=frame.tabPanels[7]
+  if name then p.mode="Board"; p:Refresh(); p:PostDialog(_G.KillOnSight_Bounty:Name(name)) end
 end
 
 function GUI:Show()

@@ -180,14 +180,14 @@ L.TT_LEVEL_FMT = "레벨 %s"
 L.UI_ATTACKERS_TITLE = "공격자"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "메모"
+L.UI_NOTE_EDIT = "메모 편집"
+L.UI_NOTE_SAVE = "저장"
+L.UI_NOTE_CLEAR = "지우기"
+L.UI_NOTE_CANCEL = "취소"
+L.UI_NOTE_EMPTY = "(메모 없음)"
+L.UI_IMPORTSPY_NONE = "Spy 가져오기 완료: 새로운 KoS 항목이 없습니다."
+L.UI_IMPORTSPY_RESULT = "Spy 가져오기 완료: %d개 추가, %d개 기존 항목."
 L.UI_NOTES = "메모"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "근처 감지는 적 이름표가 꺼져 있어 제한됩니다. 전체 감지를 위해 적 이름표(인터페이스 > 이름)를 켜세요. V 키로 토글할 수 있습니다."
@@ -195,11 +195,11 @@ L.NEARBY_DISABLED_INSTANCE = "전장과 투기장에서는 Nearby가 비활성�
 L.TT_SPEC_LOADING = "살펴보는 중…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "프로필"
+L.UI_PROFILE_NEW = "새로 만들기"
+L.UI_PROFILE_COPY = "복사"
+L.UI_PROFILE_RESET = "초기화"
+L.UI_PROFILE_DELETE = "삭제"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "새 프로필 이름을 입력하세요:"
@@ -224,15 +224,15 @@ L.UI_HON_TAG = "Hon"
 L.UI_TARGETED_ALERT = "적 플레이어가 나를 대상으로 지정"
 L.UI_TARGETED_WARNING = "적이 나를 대상으로 지정: %s"
 
--- Enemy-targeting sound selector (English fallback where translation is pending).
-L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
-L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
-L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
-L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
-L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
-L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
-L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
-L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "대상 지정 경고음"
+L.UI_TARGET_SOUND_PREVIEW = "미리 듣기"
+L.UI_TARGET_SOUND_HIGH_THREAT = "높은 위협 (기본값)"
+L.UI_TARGET_SOUND_NEARBY = "주변 감지"
+L.UI_TARGET_SOUND_RADAR = "레이더 탐색"
+L.UI_TARGET_SOUND_SIREN = "경고 사이렌"
+L.UI_TARGET_SOUND_PULSE = "이중 펄스"
+L.UI_TARGET_SOUND_CHIME = "경고 차임"
 
 -- Profile actions and Guild-KoS removal labels.
 L.UI_PROFILE_EDIT = '편집'

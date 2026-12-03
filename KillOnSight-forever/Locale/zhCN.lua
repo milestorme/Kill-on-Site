@@ -180,14 +180,14 @@ L.TT_LEVEL_FMT = "等级 %s"
 L.UI_ATTACKERS_TITLE = "攻击者"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "备注"
+L.UI_NOTE_EDIT = "编辑备注"
+L.UI_NOTE_SAVE = "保存"
+L.UI_NOTE_CLEAR = "清除"
+L.UI_NOTE_CANCEL = "取消"
+L.UI_NOTE_EMPTY = "（无备注）"
+L.UI_IMPORTSPY_NONE = "Spy 导入完成：未发现新的 KoS 条目。"
+L.UI_IMPORTSPY_RESULT = "Spy 导入完成：新增 %d 条，已有 %d 条。"
 L.UI_NOTES = "备注"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "附近检测受限，因为敌方姓名版已关闭。请在“界面 > 名称”中启用敌方姓名版以获得完整检测。可按 V 键切换。"
@@ -195,11 +195,11 @@ L.NEARBY_DISABLED_INSTANCE = "在战场和竞技场中，Nearby 已禁用。"
 L.TT_SPEC_LOADING = "检查中…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "配置文件"
+L.UI_PROFILE_NEW = "新建"
+L.UI_PROFILE_COPY = "复制"
+L.UI_PROFILE_RESET = "重置"
+L.UI_PROFILE_DELETE = "删除"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "输入新配置文件名称："
@@ -224,15 +224,15 @@ L.UI_HON_TAG = "Hon"
 L.UI_TARGETED_ALERT = "敌方玩家正在选中你"
 L.UI_TARGETED_WARNING = "敌方玩家正在选中你：%s"
 
--- Enemy-targeting sound selector (English fallback where translation is pending).
-L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
-L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
-L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
-L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
-L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
-L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
-L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
-L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "被选为目标的音效"
+L.UI_TARGET_SOUND_PREVIEW = "试听"
+L.UI_TARGET_SOUND_HIGH_THREAT = "高威胁（默认）"
+L.UI_TARGET_SOUND_NEARBY = "附近侦测"
+L.UI_TARGET_SOUND_RADAR = "雷达扫描"
+L.UI_TARGET_SOUND_SIREN = "警报器"
+L.UI_TARGET_SOUND_PULSE = "双脉冲"
+L.UI_TARGET_SOUND_CHIME = "警报提示音"
 
 -- Profile actions and Guild-KoS removal labels.
 L.UI_PROFILE_EDIT = '编辑'

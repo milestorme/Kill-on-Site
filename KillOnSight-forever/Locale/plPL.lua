@@ -61,7 +61,7 @@ L.UI_SHARE_GUILD_LABEL = "Udostępnij Guild KoS"
 L.UI_SHARE_HONOR_LABEL = "Udostępnij Honor"
 L.UI_FLASH = "Migaj"
 L.UI_GUILD = "Gildia"
-L.UI_FACTION = "Faction"
+L.UI_FACTION = "Frakcja"
 L.UI_INSTANCES = "Powiadamiaj w instancjach"
 L.UI_ALERTS = "KoS / Gildia"
 L.UI_TARGETED_ALERTS_HEADING = "Alerty namierzania"
@@ -81,7 +81,7 @@ L.UI_NEARBY_MINIMAL = "Ultra-minimalne okno"
 L.UI_NEARBY_ROWFADE = "Zanikanie wierszy"
 L.UI_NEARBY_ROWICONS = "Ikony wierszy (klasa/czaszka)"
 L.UI_NEARBY_SCALE = "Skala okna"
-L.UI_NEARBY_BACKGROUND = "Nearby Background"
+L.UI_NEARBY_BACKGROUND = "Tło listy w pobliżu"
 L.UI_NEARBY_NAME_FONT = "Czcionka nazw w pobliżu"
 L.UI_NEARBY_NAME_SIZE = "Rozmiar czcionki nazw w pobliżu"
 L.UI_NEARBY_MAX_ROWS = "Maks. wiersze w pobliżu"
@@ -151,14 +151,14 @@ L.UI_NEARBY_SOUND = "Dźwięk listy"
 L.UI_ATTACKERS_TITLE = "Napastnicy"
 
 -- Notes / Spy import
-L.UI_NOTE = L.UI_NOTE or "Note"
-L.UI_NOTE_EDIT = L.UI_NOTE_EDIT or "Edit Note"
-L.UI_NOTE_SAVE = L.UI_NOTE_SAVE or "Save"
-L.UI_NOTE_CLEAR = L.UI_NOTE_CLEAR or "Clear"
-L.UI_NOTE_CANCEL = L.UI_NOTE_CANCEL or "Cancel"
-L.UI_NOTE_EMPTY = L.UI_NOTE_EMPTY or "(No note)"
-L.UI_IMPORTSPY_NONE = L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found."
-L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."
+L.UI_NOTE = "Notatka"
+L.UI_NOTE_EDIT = "Edytuj notatkę"
+L.UI_NOTE_SAVE = "Zapisz"
+L.UI_NOTE_CLEAR = "Wyczyść"
+L.UI_NOTE_CANCEL = "Anuluj"
+L.UI_NOTE_EMPTY = "(Brak notatki)"
+L.UI_IMPORTSPY_NONE = "Import Spy zakończony: nie znaleziono nowych wpisów KoS."
+L.UI_IMPORTSPY_RESULT = "Import Spy zakończony: dodano %d, istniało już %d."
 L.UI_NOTES = "Notatki"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "Lista w pobliżu jest ograniczona, ponieważ wrogie tabliczki imion są WYŁĄCZONE. Włącz wrogie tabliczki imion (Interfejs > Nazwy), aby uzyskać pełne wykrywanie. Możesz przełączać klawiszem V."
@@ -166,11 +166,11 @@ L.NEARBY_DISABLED_INSTANCE = "Nearby jest wyłączone na polach bitew i arenach.
 L.TT_SPEC_LOADING = "Inspekcja…"
 
 -- Profiles (options presets)
-L.UI_PROFILES = L.UI_PROFILES or "Profiles"
-L.UI_PROFILE_NEW = L.UI_PROFILE_NEW or "New"
-L.UI_PROFILE_COPY = L.UI_PROFILE_COPY or "Copy"
-L.UI_PROFILE_RESET = L.UI_PROFILE_RESET or "Reset"
-L.UI_PROFILE_DELETE = L.UI_PROFILE_DELETE or "Delete"
+L.UI_PROFILES = "Profile"
+L.UI_PROFILE_NEW = "Nowy"
+L.UI_PROFILE_COPY = "Kopiuj"
+L.UI_PROFILE_RESET = "Resetuj"
+L.UI_PROFILE_DELETE = "Usuń"
 
 -- Profiles UI
 L.UI_PROFILE_NEW_NAME = "Wpisz nazwę nowego profilu:"
@@ -195,15 +195,15 @@ L.UI_HON_TAG = "Hon"
 L.UI_TARGETED_ALERT = "Wróg bierze cię na cel"
 L.UI_TARGETED_WARNING = "WRÓG BIERZE CIĘ NA CEL: %s"
 
--- Enemy-targeting sound selector (English fallback where translation is pending).
-L.UI_TARGET_SOUND_SELECT = L.UI_TARGET_SOUND_SELECT or 'Targeting sound'
-L.UI_TARGET_SOUND_PREVIEW = L.UI_TARGET_SOUND_PREVIEW or 'Preview'
-L.UI_TARGET_SOUND_HIGH_THREAT = L.UI_TARGET_SOUND_HIGH_THREAT or 'High Threat (Default)'
-L.UI_TARGET_SOUND_NEARBY = L.UI_TARGET_SOUND_NEARBY or 'Nearby Detection'
-L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
-L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
-L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
-L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+-- Enemy-targeting sound selector.
+L.UI_TARGET_SOUND_SELECT = "Dźwięk namierzenia"
+L.UI_TARGET_SOUND_PREVIEW = "Odsłuchaj"
+L.UI_TARGET_SOUND_HIGH_THREAT = "Wysokie zagrożenie (domyślny)"
+L.UI_TARGET_SOUND_NEARBY = "Wykrycie w pobliżu"
+L.UI_TARGET_SOUND_RADAR = "Skan radarowy"
+L.UI_TARGET_SOUND_SIREN = "Syrena alarmowa"
+L.UI_TARGET_SOUND_PULSE = "Podwójny impuls"
+L.UI_TARGET_SOUND_CHIME = "Dźwięk alarmu"
 
 -- Profile actions and Guild-KoS removal labels.
 L.UI_PROFILE_EDIT = 'Edytuj'

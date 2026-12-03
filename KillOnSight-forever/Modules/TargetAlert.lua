@@ -11,15 +11,16 @@ local PET_SCAN_INTERVAL = 1
 local function safe(fn, ...)
   if type(fn) ~= "function" then return nil end
   local ok, result = pcall(fn, ...)
-  if ok then return result end
+  if ok then return utilGate:PublicValue(result) end
 end
 local function profile()
   local db = _G.KillOnSight_DB
   return db and db.GetProfile and db:GetProfile()
 end
 local function check(unit)
+  unit=utilGate:PublicValue(unit)
   if Disabled() or type(unit) ~= "string" then return end
-  local guid = safe(UnitGUID, unit)
+  local guid = utilGate:SafePublicGUID(safe(UnitGUID, unit))
   if type(guid) ~= "string" or guid == "" then return end
   local enemy = safe(UnitIsEnemy, "player", unit)
   local playerUnit = safe(UnitIsPlayer, unit)
@@ -54,7 +55,7 @@ local function check(unit)
     local classFile
     if type(UnitClass) == "function" then
       local ok, _, token = pcall(UnitClass, unit)
-      if ok then classFile = token end
+      if ok then classFile = utilGate:PublicValue(token) end
     end
     local ok = pcall(notifier.ShowTargetingAlert, notifier, name, classFile)
     if not ok and RaidNotice_AddMessage and RaidWarningFrame then
@@ -73,13 +74,15 @@ local function scan()
     local plates = safe(C_NamePlate.GetNamePlates)
     if type(plates) == "table" then
       for _, plate in ipairs(plates) do
-        local unit = plate and plate.namePlateUnitToken
+        plate=utilGate:PublicValue(plate)
+        local unit = plate and utilGate:PublicValue(plate.namePlateUnitToken)
         if unit then check(unit) end
       end
     end
   end
 end
 f:SetScript("OnEvent", function(_, event, unit)
+  unit=utilGate:PublicValue(unit)
   if Disabled() then
     wipe(active)
     wipe(alerted)
@@ -108,10 +111,14 @@ for _, event in ipairs({"PLAYER_ENTERING_WORLD", "UNIT_TARGET", "NAME_PLATE_UNIT
 end
 
 -- Scan twice per second so changes to an enemy's target are detected even when
--- WoW does not deliver UNIT_TARGET for nameplate units. No continuous OnUpdate.
+-- WoW does not deliver UNIT_TARGET for nameplate units. The frame callback
+-- only accumulates elapsed time between scans.
 local elapsed = 0
 local petElapsed = 0
 f:SetScript("OnUpdate", function(_, dt)
+  elapsed = elapsed + dt
+  petElapsed = petElapsed + dt
+  if elapsed < SCAN_INTERVAL and petElapsed < PET_SCAN_INTERVAL then return end
   if Disabled() then
     elapsed = 0
     petElapsed = 0
@@ -119,8 +126,6 @@ f:SetScript("OnUpdate", function(_, dt)
     wipe(alerted)
     return
   end
-  elapsed = elapsed + dt
-  petElapsed = petElapsed + dt
   -- Preserve the existing one-second pet-target tracking cadence.
   if petElapsed >= PET_SCAN_INTERVAL then
     petElapsed = petElapsed % PET_SCAN_INTERVAL
