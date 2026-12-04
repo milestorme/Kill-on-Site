@@ -4,12 +4,12 @@ local function label(p,text,x,y,w,font)
   local f=p:CreateFontString(nil,"OVERLAY",font or "GameFontHighlightSmall"); f:SetPoint("TOPLEFT",x,y); f:SetWidth(w or 200); f:SetJustifyH("LEFT"); f:SetText(T(text)); return f
 end
 local nonEnglish = GetLocale and GetLocale() ~= "enUS"
-local function buttonText(f,text)
+local function buttonText(f,text,forceFit)
   if f.kosLastText==text then return end
   f.kosLastText=text
   f:SetText(text)
-  -- Preserve the approved English layout; fit longer translations within existing buttons.
-  if not nonEnglish or not f.GetFontString then return end
+  -- Fit column headers in every locale; other English buttons keep their existing font.
+  if (not nonEnglish and not forceFit) or not f.GetFontString then return end
   local fs=f:GetFontString(); if not fs or not fs.GetFont or not fs.GetStringWidth or not fs.SetFont or not f.GetWidth then return end
   if not f.kosFont then local path,size,flags=fs:GetFont(); if not path or not size then return end; f.kosFont={path,size,flags} end
   local base=f.kosFont; fs:SetFont(base[1],base[2],base[3])
@@ -46,7 +46,7 @@ local function status(owner,id,r)
   if B:IsCompleted(owner,id,r) then return "Claimed" end
   return r.active and "Open" or "Closed"
 end
-local stateColors={Open="|cff40ff40",Claimed="|cffffd100",Closed="|cff999999",Pending="|cffff9933",Approved="|cff40ff40",Rejected="|cffff5555"}
+local stateColors={Achieved="|cff72db83",Open="|cff40ff40",Claimed="|cffffd100",Closed="|cff999999",Pending="|cffff9933",Approved="|cff40ff40",Rejected="|cffff5555"}
 local function state(s) local color=stateColors[s]; return color and (color..T(s).."|r") or esc(T(s)) end
 function B:Open(name)
   if _G.KillOnSight_Util:IsCombatBlocked() then self:Print(T("Open Bounty after combat.")); return end
@@ -57,26 +57,29 @@ function B:CreatePanel(parent)
   local p=CreateFrame("Frame",nil,parent); p:SetPoint("TOPLEFT",12,-45); p:SetPoint("BOTTOMRIGHT",-12,12); self.panel=p
   p.mode="Board"; p.offset=0; p.claimOffset=0; p.sort="points"; p.desc=true
   local function result(ok,why) p.status:SetText(ok and T("Saved. Guild updates queued.") or esc(T(why or "Unavailable"))); p:Refresh(); return ok end
-  local function switch(mode) p.mode=mode; p.offset=0; p.claimOffset=0; p.selected=nil; p:Refresh() end
+  local function switch(mode) p.mode=mode; p.offset=0; p.claimOffset=0; p.selected=nil; p.sort=mode=="Revenge" and "at" or "points"; p.desc=true; p.closed:SetChecked(false); p:Refresh() end
   button(p,"Bounty Board",0,0,120,function() switch("Board") end)
   button(p,"Claims",125,0,80,function() switch("Claims") end)
   button(p,"Leaderboard",210,0,110,function() switch("Leaderboard") end)
   p.post=button(p,"Post Bounty",325,0,110,function() p:PostDialog() end)
-  button(p,"Sync",440,0,65,function() B:RequestRoster(); B:RefreshRoster(); B:Hello(); p:Refresh() end)
+  button(p,"Sync",440,0,65,function() B:ManualSync(); p:Refresh() end)
   p.settings=button(p,"Bounty Settings",510,0,125,function() p:SettingsDialog() end)
   button(p,"Revenge Settings",640,0,135,function() p:RevengeDialog() end)
+  button(p,"Revenge",780,0,105,function() switch("Revenge") end)
+  p.notifications=button(p,"Notifications",890,0,140,function() p:NotificationsDialog() end)
   p.guild=label(p,"",4,-34,1020)
   label(p,"Search",4,-59,50); p.search=edit(p,60,-53,245,64)
   p.search:SetScript("OnTextChanged",function() p.offset=0; p.selected=nil; p:Refresh() end)
   p.closed=check(p,"",315,-50,0,function() p.offset=0; p:Refresh() end)
   p.closedText=label(p,"Show closed",344,-58,110)
   local list=panel(p,0,-88,605,432); local d=panel(p,613,-88,419,432)
-  p.cols={}; p.rows={}; local widths={146,109,126,72,68,58}; local pos={10,156,265,391,463,531}
+  p.cols={}; p.rows={}; local boardWidths={146,109,126,72,68,58}; local revengeWidths={168,74,58,99,90,96}
+  local widths=boardWidths; local pos={10,156,265,391,463,531}
   local headers={"Target","Bounty","Posted By","Status","Claims","Type"}; local keys={"name","points","author","status","claims","type"}
   for i=1,6 do
     local index=i
     p.cols[i]=button(list,headers[i],pos[i],-8,widths[i]-3,function()
-      local k=(p.mode=="Claims" and ({"name","author","creator","status","points","type"}) or p.mode=="Leaderboard" and ({"name","points","claims"}) or keys)[index]
+      local k=(p.mode=="Claims" and ({"name","author","creator","status","points","type"}) or p.mode=="Leaderboard" and ({"name","points","claims"}) or p.mode=="Revenge" and ({"name","status","deaths","kills","at","last"}) or keys)[index]
       if not k then return end
       if p.sort==k then p.desc=not p.desc else p.sort=k; p.desc=(k=="points" or k=="claims") end; p.offset=0; p:Refresh()
     end)
@@ -89,6 +92,19 @@ function B:CreatePanel(parent)
     r.icon=r:CreateTexture(nil,"ARTWORK"); r.icon:SetSize(16,16); r.icon:SetPoint("LEFT",2,0); r.icon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"); r.icon:Hide()
     r.cells={}; for j=1,6 do local f=label(r,"",pos[j]-8,-6,widths[j]-8); f:SetWordWrap(false); r.cells[j]=f end
     r:SetScript("OnClick",function(self) if self.key then p.selected=self.key; p.claimOffset=0; p:Refresh() end end); p.rows[i]=r
+  end
+  -- Revenge uses different fields. Reflow only when switching to/from that view.
+  local function layoutColumns(mode)
+    local nextWidths=mode=="Revenge" and revengeWidths or boardWidths
+    if widths==nextWidths then return end
+    widths=nextWidths; local x=10
+    for j,w in ipairs(widths) do
+      pos[j]=x; local b=p.cols[j]; b:ClearAllPoints(); b:SetPoint("TOPLEFT",x,-8); b:SetWidth(w-3); b.kosLastText=nil
+      for _,r in ipairs(p.rows) do
+        local f=r.cells[j]; f:ClearAllPoints(); f:SetPoint("TOPLEFT",x-8,-6); f:SetWidth(w-8)
+      end
+      x=x+w
+    end
   end
   list:EnableMouseWheel(true); list:SetScript("OnMouseWheel",function(_,delta) p.offset=math.max(0,p.offset-delta*3); p:Refresh() end)
   button(list,"Previous",10,-392,80,function() p.offset=math.max(0,p.offset-14); p:Refresh() end)
@@ -110,10 +126,11 @@ function B:CreatePanel(parent)
   p.prevClaim=button(d,"<",12,-354,32,function() p.claimOffset=math.max(0,p.claimOffset-3); p:Refresh() end)
   p.nextClaim=button(d,">",49,-354,32,function() p.claimOffset=p.claimOffset+3; p:Refresh() end)
   p.claimCount=label(d,"",90,-361,310)
-  p.action=button(d,"Claim Bounty",12,-392,124,function() if p.selection then p:ClaimDialog(p.selection) end end)
+  p.action=button(d,"Claim Bounty",12,-392,124,function() if p.selection then if p.mode=="Revenge" then p:PostDialog(p.selection.name) else p:ClaimDialog(p.selection) end end end)
   p.edit=button(d,"Edit Bounty",142,-392,124,function() if p.selection then p:PostDialog(nil,p.selection) end end)
   p.close=button(d,"Close Bounty",272,-392,130,function() local x=p.selection; if x then p:CloseDialog(x) end end)
   p.status=label(p,"",4,-527,1020)
+  p.syncStatus=label(p,"",4,-545,1020)
   -- One reusable modal, created on demand; no OnUpdate or permanent polling.
   function p:Modal(title,h)
     if self.modal then self.modal:Hide() end
@@ -189,22 +206,33 @@ function B:CreatePanel(parent)
     m.thresholds:SetText(table.concat(thresholds,", ")); m.alerts:SetChecked(B:AlertsEnabled()); m.auto:SetChecked(not B.store or B.store.autoTier~=false)
     m.postAuto:SetChecked(prefs.autoPost==true); m.complete:SetChecked(prefs.completionAlerts~=false); m.announce:SetChecked(prefs.guildAnnouncements==true)
   end
+  function p:NotificationsDialog()
+    local opts={{"syncLogin","Show login synchronization summary",true},{"syncManual","Show manual synchronization feedback",true},{"noticeNew","Notify when a new guild bounty is posted",true},{"noticeIncrease","Notify when a bounty reward increases",true},{"noticeClaim","Notify when a claim is submitted on my bounty",true},{"noticeComplete","Notify when a guild bounty is completed",false},{"noticeWithdraw","Notify when a bounty is withdrawn",false},{"noticeSound","Play sound for new guild bounties",false}}
+    local m=self:ShowDialog("notifications","Notifications",350,function(f)
+      f.options={}; for i,o in ipairs(opts) do f.options[o[1]]=check(f,o[2],20,-42-(i-1)*32,490) end
+      button(f,"Save Settings",205,-315,140,function()
+        if not B:Ready() or f.scope~=B.scope or f.me~=B.me then f:Hide(); return end
+        local prefs=B:SyncPrefs(true); for k,c in pairs(f.options) do prefs[k]=not not c:GetChecked() end; f:Hide(); self:Refresh()
+      end)
+    end)
+    local prefs=B:SyncPrefs(); for _,o in ipairs(opts) do local v=prefs[o[1]]; m.options[o[1]]:SetChecked(v==true or (v==nil and o[3])) end
+  end
   function p:RevengeDialog()
-    local m=self:ShowDialog("revenge","Revenge Settings",355,function(f)
-      f.options={}; local opts={{"enabled","Enable revenge tracking"},{"alerts","Show revenge notifications"},{"sound","Play revenge sound"},{"say","Announce revenge in Say chat"},{"party","Announce revenge in Party chat"},{"guild","Announce revenge in Guild chat"},{"screenshot","Automatically capture revenge screenshots"},{"stats","Display revenge status in Stats"}}
+    local m=self:ShowDialog("revenge","Revenge Settings",420,function(f)
+      f.options={}; local opts={{"enabled","Enable revenge tracking"},{"alerts","Show revenge notifications"},{"sound","Play revenge sound"},{"say","Announce revenge in Say chat"},{"party","Announce revenge in Party chat"},{"guild","Announce revenge in Guild chat"},{"screenshot","Automatically capture revenge screenshots"},{"stats","Display revenge status in Stats"},{"nearbyTag","Display revenge tag in Nearby"},{"nearbyAlert","Notify when a revenge target is nearby"}}
       for i,o in ipairs(opts) do f.options[o[1]]=check(f,o[2],20,-42-(i-1)*32,490) end
-      label(f,"Revenge is personal. Bounty claims and escalation are independent.",24,-303,500)
-      button(f,"Save Settings",205,-327,140,function()
+      label(f,"Revenge is personal. Bounty claims and escalation are independent.",24,-367,500)
+      button(f,"Save Settings",205,-392,140,function()
         if f.character~=B:RevengeCharacter() then f:Hide(); return end
         local prefs=B:RevengePrefs(true); if not prefs then return end
         for k,c in pairs(f.options) do prefs[k]=not not c:GetChecked() end
         if prefs.enabled==false then for _,r in pairs(B:RevengeStore() or {}) do if not r.avenged then r.avenged=true; r.skipped=true end end end
-        B:ClearRevengeQueue(); f:Hide(); self:Refresh()
+        B:ClearRevengeQueue(); f:Hide(); self:Refresh(); B:RefreshRevengeDetail()
         local gui=_G.KillOnSight_GUI; if gui and gui.RefreshAll then gui:RefreshAll() end
       end)
     end)
     m.character=B:RevengeCharacter(); local prefs=B:RevengePrefs() or {}
-    for k,c in pairs(m.options) do local on=k=="enabled" or k=="alerts" or k=="sound" or k=="stats"; c:SetChecked((on and prefs[k]~=false) or prefs[k]==true) end
+    for k,c in pairs(m.options) do local on=k=="enabled" or k=="alerts" or k=="sound" or k=="stats" or k=="nearbyTag" or k=="nearbyAlert"; c:SetChecked((on and prefs[k]~=false) or prefs[k]==true) end
   end
   function p:RefreshRevengeDetail()
     local x=self.selection
@@ -213,10 +241,10 @@ function B:CreatePanel(parent)
   function p:Refresh()
     if not self:IsVisible() then return end
     if self.modal and (self.modal.scope~=B.scope or self.modal.me~=B.me) then self.modal:Hide() end
-    local ready=B:Ready(); self.post:SetEnabled(not not ready); self.settings:SetEnabled(not not ready); self.closed:SetShown(self.mode=="Board"); self.closedText:SetShown(self.mode=="Board")
+    local ready=B:Ready(); self.post:SetEnabled(not not ready); self.settings:SetEnabled(not not ready); self.notifications:SetEnabled(not not ready); self.closed:SetShown(self.mode=="Board" or self.mode=="Revenge"); self.closedText:SetShown(self.mode=="Board" or self.mode=="Revenge"); self.closedText:SetText(T(self.mode=="Revenge" and "Show completed" or "Show closed")); self.syncStatus:SetText(B:SyncDisplay())
     local rows,claimMap={},{}; local filter=self.search:GetText():lower(); local open=0
     local function add(x) if filter=="" or x.hay:lower():find(filter,1,true) then rows[#rows+1]=x end end
-    if ready then
+    if ready and self.mode~="Revenge" then
       if self.mode~="Leaderboard" then
       for owner,records in pairs(B.store.records) do if B.roster[owner] then for id,r in pairs(records) do if r.kind=="C" and B.roster[r.bowner] then
         local b=B:Record(r.bowner,r.bid); if b and b.kind=="B" then
@@ -240,11 +268,21 @@ function B:CreatePanel(parent)
         for owner,r in pairs(B.leaders or {}) do local n=B.roster[owner].name; add({key=owner,name=n,points=r.points,claims=r.kills,hay=n}) end
       end
     end
-    self.guild:SetText(ready and (gold(self.mode=="Board" and (T("%d open bounties"):format(open)) or T(self.mode)).."   "..esc(B.scope).."   -   "..T("Points are virtual; claims require creator or officer approval.")) or T("Guild roster unavailable. Join a guild and press Sync."))
-    local heads=self.mode=="Claims" and {"Target","Claimant","Posted By","Status","Points","Evidence"} or self.mode=="Leaderboard" and {"Hunter","Points","Approved"} or headers
-    local ks=self.mode=="Claims" and {"name","author","creator","status","points","type"} or self.mode=="Leaderboard" and {"name","points","claims"} or keys
-    for i,b in ipairs(self.cols) do b:SetShown(heads[i]~=nil); if heads[i] then buttonText(b,T(heads[i])..(ks[i]==self.sort and (self.desc and " v" or " ^") or "")) end end
-    local valid=false; for _,k in ipairs(ks) do if k==self.sort then valid=true end end; if not valid then self.sort="points"; self.desc=true end
+    if self.mode=="Revenge" then
+      local prefs=B:RevengePrefs() or {}; local now=B:Now()
+      if prefs.enabled~=false then for key,r in pairs(B:RevengeStore() or {}) do
+        if not r.skipped and now-r.at<=30*86400 and (not r.avenged or self.closed:GetChecked()) then
+          local s=stats(key); local name=r.name or s.fullName or (s.name and B:Key(s.name)==key and s.name) or key
+          add({key=key,name=name,record=r,status=r.avenged and "Achieved" or "Pending",deaths=r.count or 0,kills=r.revengeCount or 0,at=r.at,last=r.lastRevengeAt or 0,hay=name})
+        end
+      end end
+    end
+    self.guild:SetText(self.mode=="Revenge" and T("Personal revenge targets — independent of guild membership.") or ready and (gold(self.mode=="Board" and (T("%d open bounties"):format(open)) or T(self.mode)).."   "..esc(B.scope).."   -   "..T("Points are virtual; claims require creator or officer approval.")) or T("Guild roster unavailable. Join a guild and press Sync."))
+    local heads=self.mode=="Claims" and {"Target","Claimant","Posted By","Status","Points","Evidence"} or self.mode=="Leaderboard" and {"Hunter","Points","Approved"} or self.mode=="Revenge" and {"Target","Status","Deaths","Revenge kills","Last death","Last revenge"} or headers
+    local ks=self.mode=="Claims" and {"name","author","creator","status","points","type"} or self.mode=="Leaderboard" and {"name","points","claims"} or self.mode=="Revenge" and {"name","status","deaths","kills","at","last"} or keys
+    layoutColumns(self.mode)
+    for i,b in ipairs(self.cols) do b:SetShown(heads[i]~=nil); if heads[i] then buttonText(b,T(heads[i])..(ks[i]==self.sort and (self.desc and " v" or " ^") or ""),true) end end
+    local valid=false; for _,k in ipairs(ks) do if k==self.sort then valid=true end end; if not valid then self.sort=self.mode=="Revenge" and "at" or "points"; self.desc=true end
     local sort,desc=self.sort,self.desc
     for _,x in ipairs(rows) do local v=x[sort]; x.sortValue=type(v)=="string" and v:lower() or v end
     table.sort(rows,function(a,b) local va,vb=a.sortValue,b.sortValue; if va==vb then return a.key<b.key end; if desc then return va>vb else return va<vb end end)
@@ -256,6 +294,7 @@ function B:CreatePanel(parent)
         local offer=x.record; local tier,color=B:Tier(x.points)
         cells={colored(x.name),"|c"..color..x.points.."|r "..esc(tier),x.owner==B.me and "|cff40ff40"..T("You").."|r" or who(x.owner),state(x.status),(x.pending>0 and "|cffff9933"..x.pending.." "..T("new").."|r " or "")..x.approved,offer.repeatable and T("Repeat") or T("Once")}
       elseif self.mode=="Claims" then cells={colored(x.name),who(x.owner),who(x.record.bowner),state(x.status),gold(x.points),T(x.type)}
+      elseif self.mode=="Revenge" then cells={colored(x.name),state(x.status),tostring(x.deaths),tostring(x.kills),date("%d %b",x.at),x.last>0 and date("%d %b",x.last) or "--"}
       else cells={who(x.key),gold(x.points),tostring(x.claims)} end
       for j,f in ipairs(r.cells) do f:SetText(cells[j] or "") end
       local cl=self.mode~="Leaderboard" and class(x.name); local coords=cl and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[cl]
@@ -266,13 +305,17 @@ function B:CreatePanel(parent)
     local cl=x and self.mode~="Leaderboard" and class(x.name); local coords=cl and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[cl]
     self.detailIcon:SetTexture(coords and "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes" or "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8")
     if coords then self.detailIcon:SetTexCoord(unpack(coords)) else self.detailIcon:SetTexCoord(0,1,0,1) end
-     self.action:Hide(); self.edit:Hide(); self.close:Hide(); self.claimHeader:SetText("")
+     buttonText(self.action,T(self.mode=="Revenge" and "Place Bounty" or "Claim Bounty")); self.action:Hide(); self.edit:Hide(); self.close:Hide(); self.claimHeader:SetText("")
     if self.mode=="Board" and x then
       local r=x.record; local tier,c=B:Tier(r.points); local s=stats(r.target); self.title:SetText(colored(r.target)); self.sub:SetText((B:RevengeStatus(r.target,s.guid) or "").."  "..esc(s.guild or "").."   "..esc((LOCALIZED_CLASS_NAMES_MALE or {})[class(r.target) or ""] or class(r.target) or ""))
       local t=B:Get(r.target); self.body:SetText("|c"..c..T("%d pts"):format(r.points).." ("..tier..")|r   "..state(x.status).."   "..(r.repeatable and T("Repeatable") or T("One-time")).."\n"..T("Posted by %s"):format(who(x.owner)).."  -  "..esc(stamp(x.id))..(r.cached and "  |cffffbb55("..T("Cached")..")|r" or "").."\n"..esc(r.note).."\n"..(t and (T("%d active contributor(s), %d total points"):format(t.count,t.points)) or ""))
       claims=claimMap[x.key] or {}; self.claimHeader:SetText(T("Claims").."  ("..#claims..")")
       local mine=x.owner==B.me; local pending=false; for _,item in ipairs(claims) do if item.owner==B.me and item.status=="Pending" then pending=true end end
       self.action:SetShown(not mine and x.status=="Open" and not pending); self.edit:SetShown(mine and x.status=="Open"); self.close:SetShown(mine and x.status=="Open")
+    elseif self.mode=="Revenge" then
+      self.title:SetText(x and colored(x.name) or T("Revenge")); self.sub:SetText(x and state(x.status) or T("Personal revenge targets"))
+      self.body:SetText(x and (T("Verified deaths: %d / Revenge kills: %d"):format(x.deaths,x.kills).."\n"..T("Last death")..": "..date("%d %b %Y %H:%M",x.at).."\n"..T("Last revenge")..": "..(x.last>0 and date("%d %b %Y %H:%M",x.last) or "--")) or T("No target selected. Select a revenge target for details."))
+      self.action:SetShown(not not (x and ready))
     elseif self.mode=="Claims" and x then
       self.title:SetText(colored(x.record.target)); self.sub:SetText(T("Claim by %s"):format(who(x.owner))..(x.record.cached and "  |cffffbb55("..T("Cached")..")|r" or "")); self.body:SetText(state(x.status).."   "..gold(T("%d pts"):format(x.points)).."\n"..T("Posted by %s"):format(who(x.record.bowner)).."\n"..esc(stamp(x.id)).."  "..esc(x.record.zone).."\n"..esc(x.record.note)); claims={x}; self.claimHeader:SetText(T("Claim evidence"))
     else

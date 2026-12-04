@@ -478,7 +478,7 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
     local B=_G.KillOnSight_Bounty
     if B then
       if rest=="test" then B:SelfTest()
-      elseif rest=="sync" then B:RequestRoster(); B:RefreshRoster(); B:Hello(); B:Print(T("Sync requested."))
+      elseif rest=="sync" then B:ManualSync()
       elseif rest=="status" then B:Print(T("%s; roster ready: %s; queued: %d; registered: %s; send error: %s"):format(tostring(B.scope),tostring(not not B:Ready()),#B.queue,tostring(B.registered),tostring(B.lastSendError or "none")))
       else B:Open() end
     end

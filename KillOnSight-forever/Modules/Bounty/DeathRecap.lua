@@ -57,7 +57,7 @@ function B:RememberDeath(name,guid)
   local prior=db[key]
   local count=math.min(1000,((prior and prior.guid==guid and prior.count) or 0)+1)
   local prefs=self:RevengePrefs() or {}
-  db[key]={guid=guid,at=now,count=count,avenged=prefs.enabled==false,skipped=prefs.enabled==false,revengeCount=prior and prior.guid==guid and prior.revengeCount or 0,lastRevengeAt=prior and prior.guid==guid and prior.lastRevengeAt or nil}
+  db[key]={name=self:Name(name),guid=guid,at=now,count=count,avenged=prefs.enabled==false,skipped=prefs.enabled==false,revengeCount=prior and prior.guid==guid and prior.revengeCount or 0,lastRevengeAt=prior and prior.guid==guid and prior.lastRevengeAt or nil}
   self:RefreshRevengeDetail()
   if self.AutoEscalate then self:AutoEscalate(name,count) end
 end

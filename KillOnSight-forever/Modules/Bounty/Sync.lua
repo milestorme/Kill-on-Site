@@ -100,7 +100,7 @@ function B:Pump()
         if f then local ok,err=pcall(f,self.prefix,e.wire,"GUILD"); err=U:PublicValue(err); if not ok or err==false then self.lastSendError=tostring(err) else self.lastSendError=nil end end
       end
     end
-    self:Pump()
+    self:RefreshSyncDisplay(); self:Pump()
   end)
 end
 function B:PublishMine()
@@ -108,9 +108,11 @@ function B:PublishMine()
   for id,r in pairs(self.store.records[self.me] or {}) do self:Enqueue(self:Encode(r),id) end
 end
 function B:Hello(force)
-  if not self:Ready() or self:Blocked() then return end
-  local now=self:Now(); if self.helloAt and now-self.helloAt<20 then return end
-  self.helloAt=now; self:Enqueue("H"); self:PublishMine()
+  local T=_G.KillOnSight_BountyText or function(s) return s end
+  if not self:Ready() or not self.registered then return false,T("Guild roster unavailable. Press Sync.") end
+  if self:Blocked() then return false,T("Synchronization unavailable during combat or instances.") end
+  local now=self:Now(); if self.helloAt and now-self.helloAt<20 then return false,T("Sync cooldown: %d seconds."):format(20-(now-self.helloAt)) end
+  self.helloAt=now; self:BeginSync(force==true); self:Enqueue("H"); self:PublishMine(); return true
 end
 function B:ReceiveRelay(wire,sender,now)
   local author,id,rev,guid,part,total,body=wire:match("^R|([^|]+)|(%d+%.%d+)|(%d+)|([^|]+)|(%d)|(%d)|(.*)$")
@@ -137,7 +139,8 @@ function B:ReceiveRelay(wire,sender,now)
   self.relayParts[key]=nil
   local r=self:Decode(table.concat(entry.parts))
   if not r or r.id~=id or r.rev~=tonumber(rev) then return end
-  local ok=self:Accept(author,r,true); local old=self:Record(author,id)
+  local prior=self:Record(author,id); local ok=self:Accept(author,r,true); local old=self:Record(author,id)
+  if ok or (old and self:Encode(old)==self:Encode(r)) then self:SyncObserved(sender,r,prior,ok,true) end
   if ok or (old and self:Encode(old)==self:Encode(r)) then
     -- Only suppress equivalent frames after a complete valid record arrived.
     if not self.relaySweepAt or now-self.relaySweepAt>=30 then
@@ -155,9 +158,99 @@ function B:Receive(prefix,wire,channel,sender)
   if not rate or now-rate.at>=10 then rate={at=now,n=0}; self.rx[owner]=rate end
   rate.n=rate.n+1; if rate.n>30 then return end
   if wire=="H" then
+    self:Enqueue("A|"..owner)
     if not self.peerHello[owner] or now-self.peerHello[owner]>=30 then self.peerHello[owner]=now; self:PublishMine(); self:ScheduleRelay() end
     return
   end
+  if wire=="A|"..self.me then if self.syncSession then self:SyncObserved(owner) end; return end
   if wire:sub(1,2)=="R|" then self:ReceiveRelay(wire,owner,now); return end
-  local r=self:Decode(wire); if r then self:Accept(owner,r) end
+  local r=self:Decode(wire); if r then local old=self:Record(owner,r.id); local ok=self:Accept(owner,r); if ok or (old and self:Encode(old)==self:Encode(r)) then self:SyncObserved(owner,r,old,ok,false) end end
 end
+
+-- UI-only feedback. Acknowledgements are optional; older clients ignore them.
+local T=_G.KillOnSight_BountyText or function(s) return s end
+local function text(s) return tostring(s or ""):gsub("|","||") end
+function B:SyncPrefs(create)
+  return self:ProgressPrefs(create) or {}
+end
+function B:SyncDisplay()
+  if not self.syncScope or self.syncScope~=self.scope then return T("No synchronization activity") end
+  local peers=0; for _ in pairs(self.syncPeers or {}) do peers=peers+1 end
+  local at=self.syncActivity and date("%H:%M:%S",self.syncActivity) or "--"
+  return (self.syncMessage or T("No synchronization activity")).."   —   "..T("Peers: %d / Queued: %d / Activity: %s"):format(peers,#self.queue,at)
+end
+function B:RefreshSyncDisplay()
+  if self==B and self.panel and self.panel:IsVisible() and self.panel.syncStatus then self.panel.syncStatus:SetText(self:SyncDisplay()) end
+end
+function B:SyncFeedback(message,manual)
+  if self~=B then return end
+  self.syncScope=self.scope; self.syncMessage=message
+  local prefs=self:SyncPrefs()
+  if (manual and prefs.syncManual~=false) or (not manual and prefs.syncLogin~=false) then self:Print(message) end
+  self:RefreshSyncDisplay()
+end
+function B:BeginSync(manual)
+  if self~=B then return end
+  local now=self:Now()
+  local job={scope=self.scope,me=self.me,manual=manual,started=now,last=now,new=0,updated=0,peers={}}
+  self.syncSession=job; self.syncPeers=job.peers; self.syncActivity=now
+  self:SyncFeedback(T("Requesting guild synchronization..."),manual)
+  local function finish()
+    if self.syncSession~=job then return end
+    if self.scope~=job.scope or self.me~=job.me or not self:Ready() then self.syncSession=nil; return end
+    local elapsed=self:Now()-job.started; local quiet=self:Now()-job.last
+    if elapsed<120 and quiet<25 then C_Timer.After(math.max(1,math.min(25-quiet,120-elapsed)),finish); return end
+    self.syncSession=nil
+    local n=0; for _ in pairs(job.peers) do n=n+1 end
+    local message=n==0 and T("No guild sync responses observed yet.") or T("Sync responses: %d new bounties, %d other record changes, %d peers."):format(job.new,job.updated,n)
+    self:SyncFeedback(message,job.manual)
+  end
+  C_Timer.After(25,finish)
+end
+function B:SyncObserved(sender,r,old,accepted,relay)
+  if self~=B then return end
+  local now=self:Now(); self.syncActivity=now; self.syncScope=self.scope
+  local job=self.syncSession
+  if job and job.scope==self.scope and job.me==self.me then
+    job.peers[sender]=true; job.last=now
+    if accepted and r then if r.kind=="B" and r.active and not old then job.new=job.new+1 else job.updated=job.updated+1 end end
+  end
+  if not accepted or not r or relay or job then self:RefreshSyncDisplay(); return end
+  -- Live notices only for newly accepted, recent direct records. Never announce cached history.
+  local at=tonumber(r.id:match("^(%d+)%."))
+  if not (r.kind=="B" and old and not old.cached and old.active and not r.active) and (not at or at<(self.sessionStarted or now) or now-at>120 or at>now+5) then self:RefreshSyncDisplay(); return end
+  local prefs=self:SyncPrefs(); local message
+  if r.kind=="B" then
+    local k=sender.."|"..self:Key(r.target)
+    self.noticeWithdrawals=self.noticeWithdrawals or {}
+    if old and old.active and not r.active then
+      self.noticeWithdrawals[k]={at=now,points=r.points}
+      if prefs.noticeWithdraw==true then message=T("Guild bounty withdrawn: %s (%s)"):format(text(r.target),text(self.roster[sender].name)) end
+    elseif not old and r.active then
+      local previous=self.noticeWithdrawals[k]; self.noticeWithdrawals[k]=nil
+      if previous and now-previous.at<=30 and r.points>previous.points then
+        if prefs.noticeIncrease~=false then message=T("Guild bounty increased: %s — %d points (%s)"):format(text(r.target),r.points,text(self.roster[sender].name)) end
+      elseif prefs.noticeNew~=false then
+        message=T("New guild bounty: %s — %d points (%s)"):format(text(r.target),r.points,text(self.roster[sender].name))
+        if r.note~="" then message=message.." — "..text(r.note) end
+      end
+      if message and prefs.noticeSound==true and not self:Blocked() and _G.KillOnSight_AlertAudio then pcall(_G.KillOnSight_AlertAudio.Play,_G.KillOnSight_AlertAudio,"nearby") end
+    end
+    -- Bound temporary withdrawal hints; never retain them indefinitely.
+    for key,v in pairs(self.noticeWithdrawals) do if now-v.at>30 then self.noticeWithdrawals[key]=nil end end
+  elseif r.kind=="C" and not old and r.bowner==self.me and prefs.noticeClaim~=false then
+    message=T("New claim on your bounty: %s (%s)"):format(text(r.target),text(self.roster[sender].name))
+  elseif r.kind=="D" and not old and r.approved and r.cowner~=self.me and prefs.noticeComplete==true and self.decisions[r.cowner.."|"..r.cid]=="Approved" then
+    local claim=self:Record(r.cowner,r.cid)
+    if claim then message=T("Guild bounty completed: %s — %d points"):format(text(claim.target),r.points) end
+  end
+  if message then self:Print(message) end
+  self:RefreshSyncDisplay()
+end
+function B:ManualSync()
+  self:RequestRoster(); self:RefreshRoster()
+  local ok,why=self:Hello(true)
+  if not ok then self:SyncFeedback(why,true) end
+  return ok
+end
+

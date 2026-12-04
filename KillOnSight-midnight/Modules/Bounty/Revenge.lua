@@ -23,7 +23,10 @@ function B:RevengeStatus(name,guid)
   return r.avenged and "|cff72db83"..T("Revenge achieved").."|r" or "|cffff5555"..T("Revenge pending").."|r"
 end
 function B:RefreshRevengeDetail()
-  if self==B and self.panel and self.panel:IsVisible() and self.panel.RefreshRevengeDetail then self.panel:RefreshRevengeDetail() end
+  if self~=B then return end
+  if self.panel and self.panel:IsVisible() then if self.panel.mode=="Revenge" then self.panel:Refresh() elseif self.panel.RefreshRevengeDetail then self.panel:RefreshRevengeDetail() end end
+  local g=_G.KillOnSight_GUI; if g and g.RefreshBountyTags then g:RefreshBountyTags() end
+  local n=_G.KillOnSight_Nearby; if n and n.frame and n.frame:IsShown() then n:ScheduleRefresh(true) end
 end
 function B:CheckRevenge(name,guid)
   if self:ProgressInstanceBlocked() then return end
@@ -94,3 +97,20 @@ function B:NextRevengeMessage()
   end
   self:UpdateCompletionInput()
 end
+
+-- Read-only lookup; no new scanners or periodic revenge polling.
+function B:PendingRevenge(name,guid,records,prefs)
+  prefs=prefs or self:RevengePrefs() or {}
+  if prefs.enabled==false then return false end
+  records=records or self:RevengeStore(); local r=records and records[self:Key(name) or ""]
+  return r and not r.avenged and not r.skipped and (not guid or guid=="" or guid==r.guid) and self:Now()-r.at<=30*86400 or false
+end
+function B:RevengeNearby(entry)
+  local prefs=self:RevengePrefs() or {}
+  if prefs.nearbyAlert==false or not self:PendingRevenge(entry.fullName or entry.name,entry.guid,nil,prefs) or self:ProgressInstanceBlocked() then return end
+  local name=entry.fullName or entry.name
+  local message=T("Revenge target nearby: %s"):format(name)
+  self:Print(message)
+  if UIErrorsFrame and UIErrorsFrame.AddMessage then pcall(UIErrorsFrame.AddMessage,UIErrorsFrame,message,1,.25,.25,1) end
+end
+

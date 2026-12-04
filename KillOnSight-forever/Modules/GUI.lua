@@ -735,6 +735,9 @@ local function BuildStats(opts)
   local bounty = _G.KillOnSight_Bounty
   local bountyIndex = bounty and bounty.index
   local hasBounties = bountyIndex and next(bountyIndex) ~= nil
+  local revengePrefs=bounty and bounty:RevengePrefs() or {}
+  local revengeRecords=bounty and revengePrefs.enabled~=false and revengePrefs.stats~=false and bounty:RevengeStore() or {}
+  local revengeNow=bounty and bounty:Now() or 0
   local foreverNames = util and util.IsForeverNames and util:IsForeverNames() or false
   local hasGuild = (DB and DB.HasGuild) and function(g) return DB:HasGuild(g) end or function() return false end
 
@@ -851,6 +854,10 @@ local function BuildStats(opts)
           nameText = nameText .. " |cffb478ff["..T("Bounty").."]|r"
         end
 
+        local rr=revengeRecords[k]
+        if rr and not rr.avenged and not rr.skipped and (not e.guid or e.guid=="" or e.guid==rr.guid) and revengeNow-rr.at<=30*86400 then
+          nameText=nameText.." |cffff5555["..T("Revenge").."]|r"
+        end
         local seenN = tonumber(e.seenCount or 0) or 0
         -- Some records exist from sightings/metadata refresh before an encounter resolves.
         -- Avoid confusing "0" in the list: if we've seen them at least once, show 1+.

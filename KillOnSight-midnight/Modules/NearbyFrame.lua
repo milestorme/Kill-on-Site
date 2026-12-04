@@ -1291,6 +1291,8 @@ local function RowLabel(e, tNow, showLastNames)
   end
 
   if e.kosType == "Bounty" then tag = tag .. " |cffb478ff["..T("Bounty").."]|r" end
+  local revenge=_G.KillOnSight_Bounty
+  if revenge and (revenge:RevengePrefs() or {}).nearbyTag~=false and revenge:PendingRevenge(e.fullName or e.name,e.guid) then tag=tag.." |cffff5555["..T("Revenge").."]|r" end
   if e.honored then tag = tag .. " |cff33dd66[" .. L.UI_HON_TAG .. "]|r" end
 
   -- Zone text intentionally suppressed
@@ -2969,6 +2971,7 @@ end
   if isNew and not self.alerted[key] then
     self.alerted[key] = true
     self:AlertNewEnemy(e)
+    local revenge=_G.KillOnSight_Bounty; if revenge then revenge:RevengeNearby(e) end
   end
 
   -- ensure visible if we have at least one entry

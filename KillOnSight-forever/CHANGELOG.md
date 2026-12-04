@@ -1,3 +1,22 @@
+# Changelog
+
+## 4.1.1 - Bounty and Revenge Usability Update (WoW Forever)
+
+### Added
+- Automatic login synchronisation summaries and manual Sync feedback, including observed peer responses, new bounties, changed records, cooldowns and unavailable roster status.
+- Configurable guild bounty activity notices for new offers, reward increases, claims on your offers, withdrawals and completed bounties, with an optional new-bounty sound.
+- Bounty Board status line showing observed peer activity, queued messages and the last activity time.
+- Dedicated personal Revenge view with search, sorting, pending/completed filtering, death and revenge kill counts, encounter dates and direct bounty placement. Revenge remains accessible without guild membership.
+- Red pending Revenge tags in Nearby and Stats, plus configurable Revenge proximity alerts using the existing enemy detector.
+
+### Fixed
+- Corrected overlapping Revenge column headings with dedicated widths, aligned row cells and automatic header font fitting, without changing Board, Claims or Leaderboard column positions.
+- Batched historical sync updates into summaries and suppressed duplicate or unchanged record notifications to reduce chat spam.
+
+### Compatibility
+- Existing SavedVariables, guild record protocol and self-claim restrictions are retained. Optional sync acknowledgements are backward-compatible with 4.1.0; older clients may not acknowledge empty responses.
+- Sync summaries report observed activity rather than guarantee complete recovery. New interface strings use English fallback pending translation. Existing translations remain intact.
+
 ## 4.1.0 - Guild Bounty and Revenge (WoW Forever)
 
 ### Added

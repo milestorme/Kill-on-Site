@@ -158,6 +158,8 @@ function B:SelfTest(quiet)
     x.RevengeStore=function() return rd end; x.Now=function() return tick end
     x.NotifyRevenge=function() notices=notices+1 end
     x:RememberDeath("Enemy Tester","Player-Enemy")
+    check(x:PendingRevenge("Enemy Tester","Player-Enemy"),"pending indicator")
+    check(not x:PendingRevenge("Enemy Tester","Player-Other"),"pending indicator GUID guard")
     check(x:RevengeStatus("Enemy Tester"):find(T("Revenge pending"),1,true),"outstanding revenge")
     check(not x:CheckRevenge("Enemy Tester","Player-Other"),"wrong GUID cannot avenge")
     check(x:CheckRevenge("Enemy Tester","Player-Enemy") and notices==1,"confirmed revenge")

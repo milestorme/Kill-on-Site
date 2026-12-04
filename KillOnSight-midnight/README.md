@@ -1,6 +1,6 @@
 # KillOnSight (KoS) — Retail Midnight
 
-**Version 4.1.0 | Retail Midnight (Interface 120107) — release**
+**Version 4.1.1 | Retail Midnight (Interface 120107) — release**
 
 ### Author: Milestorme
 
@@ -8,7 +8,15 @@
 
 Kill on Sight is a PvP awareness addon for Retail Midnight. It records hostile players you encounter, highlights players and guilds you choose to track, and provides a nearby list and configurable alerts.
 
-## New in 4.1.0 — Bounty & Revenge
+## New in 4.1.1 — Bounty and Revenge usability
+
+- Login and manual synchronisation feedback, with observed peer and record summaries and a board activity line.
+- Configurable new bounty, reward increase, claim, withdrawal and completion notifications; historical updates are batched and duplicates suppressed.
+- Dedicated searchable and sortable personal Revenge view, including completed encounters and bounty placement, even without guild membership.
+- Pending Revenge tags in Nearby and Stats, configurable proximity alerts, and corrected Revenge column spacing and header fitting.
+- Existing guild records and wire protocol are preserved. New strings use English fallback pending translation.
+
+## Bounty & Revenge — introduced in 4.1.0
 
 - **Guild Bounty Board:** Coordinate shared PvP targets, place one-time or repeatable bounties, use configurable reward tiers and earn virtual points for approved claims.
 - **Guild synchronisation:** Recover shared bounty records from online guildmates even if the original contributor is offline. Each contributor controls their own offers.
@@ -118,4 +126,4 @@ Commands: `/kos bounty`, `/kos bounty sync`, `/kos bounty status`, `/kos bounty 
 - The inherited development regression suite passed 131 isolated guild assertions in every supported locale (2,096 runs), Lua syntax checks and mocked UI, notification and combat safety regressions. These were source-build tests, not live Midnight multiplayer or taint-engine tests. Native-language fitting and real guild recovery still need live verification.
 - See `LOCALISATION-AUDIT.md`, `PERFORMANCE-AUDIT.md`, `COMBAT-SAFETY-AUDIT.md` and `FINAL-REGRESSION-AUDIT.md` for the development audit records, synthetic benchmarks and validation scope.
 
-See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.0 release notes and previous releases.
+See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.1 release notes and previous releases.

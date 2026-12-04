@@ -112,6 +112,7 @@ function B:RefreshRoster()
       self.store.departed=self.store.departed or {}; self.store.departed[me]=self:Now(); self.store.records[me]=nil
     end
     self.scope,self.me=scope,me; self.rosterReady=false; self.roster={}; self.store=nil
+    self.syncSession=nil; self.syncScope=nil; self.syncPeers=nil; self.syncActivity=nil; self.syncMessage=nil; self.noticeWithdrawals=nil
     self.queue={}; self.queued={}; self.helloAt=nil; self.peerHello={}; self.rx={}; self.relayJob=nil; self.relayParts={}; self.relaySeen={}; self.relaySweepAt=nil; self.relayDelay=nil; self.relayAgain=nil
     if scope then
       KillOnSightDB.bounty = KillOnSightDB.bounty or {guilds={}}
