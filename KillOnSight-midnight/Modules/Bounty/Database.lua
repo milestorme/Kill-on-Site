@@ -52,8 +52,6 @@ end
 function B:Accept(owner,r,relay)
   if not self:Ready() or not self.roster[owner] or not r then return false,"not ready" end
   if relay and (owner==self.me or self.roster[owner].online~=false) then return false,"author not offline" end
-  local cutoff=self.store.departed and self.store.departed[owner]
-  if cutoff and tonumber(r.id:match("^(%d+)%."))<=cutoff then return false,"previous guild membership" end
   if r.rev~=(r.kind=="B" and not r.active and 2 or 1) then return false,"invalid revision" end
   local records=self.store.records[owner] or {}; local old=records[r.id]
   -- A direct author can correct an unverified relay, including same-revision data.
@@ -62,6 +60,10 @@ function B:Accept(owner,r,relay)
   if old and not correction then
     if old.rev>=r.rev or old.kind~=r.kind then return false,"stale" end
     if r.kind~="B" or not old.active or r.active or old.target~=r.target or old.points~=r.points or old.note~=r.note or old.repeatable~=r.repeatable then return false,"invalid update" end
+  end
+  if r.kind=="D" and r.bowner and r.bowner~=owner then
+    if not self:IsOfficer(owner) and not (old and old.officerAuthorized and self:Encode(old)==self:Encode(r)) then return false,"officer approval required" end
+    r.officerAuthorized=true
   end
   if not old then
     local c=self:RecordCounts(); local count=c.owners[owner] or 0

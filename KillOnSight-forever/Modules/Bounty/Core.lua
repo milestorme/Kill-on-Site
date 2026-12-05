@@ -22,6 +22,7 @@ function B:Key(s) local n = self:Name(s); return n and n:lower() end
 function B:Now() return self:Read(GetServerTime) or time() end
 function B:Print(s) if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffb478ff"..T("Bounty")..":|r "..s) end end
 function B:Blocked() return U:IsDisabledInstance() or U:IsCombatBlocked() end
+function B:HasStore() return self.scope and self.store and self.me end
 function B:Ready() return self.scope and self.store and self.me and self.roster[self.me] and self.rosterReady end
 function B:AlertsEnabled() return not self.store or self.store.alerts ~= false end
 function B:Get(name) if not next(self.index) then return end; return self.index[self:Key(name) or ""] end
@@ -44,9 +45,9 @@ function B:UpdateOffer(owner,r)
 end
 function B:RebuildIndex()
   self.index={}
-  if not self:Ready() then return end
+  if not self:HasStore() then return end
   for owner,records in pairs(self.store.records) do
-    if self.roster[owner] then for id,r in pairs(records) do
+    for id,r in pairs(records) do
       if r.kind=="B" and r.active and not self:IsCompleted(owner,id,r) then
         local key=self:Key(r.target)
         if key then
@@ -55,7 +56,7 @@ function B:RebuildIndex()
           t.offers[#t.offers+1]={owner=owner,id=id,record=r}
         end
       end
-    end end
+    end
   end
 end
 function B:Changed(owner,r,old)
@@ -96,6 +97,29 @@ function B:Changed(owner,r,old)
     if self.panel and self.panel:IsVisible() and self.panel.Refresh then self.panel:Refresh() end
   end) else self.refreshPending=nil; self.refreshTargets=nil end
 end
+-- One-time repair of the earlier roster-based archive schema. Never run on a roster change.
+-- Preserve higher revisions (especially withdrawals); preserve conflicting originals for inspection.
+function B:RecoverLegacyRecords()
+  local s=self.store
+  if not s then return end
+  for owner,buckets in pairs(s.archived or {}) do
+    local records=s.records[owner] or {}; s.records[owner]=records
+    for guid,entry in pairs(buckets) do
+      for id,r in pairs(entry.records or {}) do
+        local old=records[id]
+        if not old then records[id]=r
+        elseif self:Encode(old)~=self:Encode(r) then
+          -- Do not silently discard competing versions or reopen a known withdrawal.
+          s.archiveConflicts=s.archiveConflicts or {}
+          local c=s.archiveConflicts[owner] or {}; s.archiveConflicts[owner]=c
+          local versions=c[guid] or {}; c[guid]=versions; versions[id]={old=old,archived=r}
+          if old.kind==r.kind and r.rev>old.rev then records[id]=r end
+        end
+      end
+    end
+  end
+  s.archived=nil; s.departed=nil
+end
 function B:RefreshRoster()
   local guild = self:Read(GetGuildInfo,"player")
   local faction = self:Read(UnitFactionGroup,"player")
@@ -107,10 +131,8 @@ function B:RefreshRoster()
   end
   local scope = type(guild)=="string" and guild~="" and faction..":"..guild or nil
   if scope ~= self.scope or me ~= self.me then
-    -- Only remove the current character's old contributions on a confirmed guild departure.
-    if self.scope and self.store and me and me==self.me and scope~=self.scope and (scope or self:Read(IsInGuild)==false) then
-      self.store.departed=self.store.departed or {}; self.store.departed[me]=self:Now(); self.store.records[me]=nil
-    end
+    -- Guild scope is an isolation boundary, not permission to delete a local record.
+    -- A former guild's records stay in its own SavedVariables scope.
     self.scope,self.me=scope,me; self.rosterReady=false; self.roster={}; self.store=nil
     self.syncSession=nil; self.syncScope=nil; self.syncPeers=nil; self.syncActivity=nil; self.syncMessage=nil; self.noticeWithdrawals=nil
     self.queue={}; self.queued={}; self.helloAt=nil; self.peerHello={}; self.rx={}; self.relayJob=nil; self.relayParts={}; self.relaySeen={}; self.relaySweepAt=nil; self.relayDelay=nil; self.relayAgain=nil
@@ -119,6 +141,7 @@ function B:RefreshRoster()
       local root=KillOnSightDB.bounty
       root.guilds[scope]=root.guilds[scope] or {records={}, serials={}}
       self.store=root.guilds[scope]
+      self:RecoverLegacyRecords()
     end
     self:Changed()
   end
@@ -128,41 +151,31 @@ function B:RefreshRoster()
     if self.rosterReady then self.rosterReady=false; self:Changed() end
     return false
   end
-  local roster={}; local count=0
+  local roster,guids={},{}; local count=0
   for n=1,total do
     local name,_,rank,_,_,_,_,_,online,_,_,_,_,_,_,_,guid=self:Read(GetGuildRosterInfo,n)
     local normalized=self:Name(name); local key=normalized and normalized:lower()
-    if key and not roster[key] and type(rank)=="number" and type(online)=="boolean" then roster[key]={name=normalized,rank=rank,online=online,guid=U:SafePublicGUID(guid)}; count=count+1 end
+    local safeGUID=U:SafePublicGUID(guid)
+    if key and not roster[key] and (not safeGUID or not guids[safeGUID]) and type(rank)=="number" and type(online)=="boolean" then
+      roster[key]={name=normalized,rank=rank,online=online,guid=safeGUID}; count=count+1
+      if safeGUID then guids[safeGUID]=true end
+    end
   end
-  -- Never prune or accept writes against a partial/online-only roster.
-  if count~=total or not roster[me] then
+  -- Reject incomplete snapshots and a roster row inconsistent with UnitGUID(player).
+  local selfGUID=U:SafePublicGUID(self:Read(UnitGUID,"player"))
+  if count~=total or not roster[me] or (selfGUID and roster[me].guid and selfGUID~=roster[me].guid) then
     if self.rosterReady then self.rosterReady=false; self:Changed() end
     return false
   end
+  if selfGUID then roster[me].guid=selfGUID end
   local changed=not self.rosterReady
   if changed then self.helloAt=nil end
-  self.store.memberGUIDs=self.store.memberGUIDs or {}
-  for k,v in pairs(roster) do local old=self.roster[k]; if not old or old.rank~=v.rank or old.guid~=v.guid then changed=true end end
+  -- Roster is a transient permissions/transport cache, never a record lifecycle event.
+  -- Online changes affect relaying; ranks affect new approvals, not historic approvals.
+  for k,v in pairs(roster) do local old=self.roster[k]; if not old or old.rank~=v.rank or old.guid~=v.guid or old.online~=v.online then changed=true end end
   for k in pairs(self.roster) do if not roster[k] then changed=true end end
-  local previousRoster=self.roster
   self.roster,self.rosterReady=roster,true
-  if changed then
-    self.store.departed=self.store.departed or {}
-    for k in pairs(self.store.records) do
-      if not roster[k] then self.store.departed[k]=self:Now(); self.store.records[k]=nil end
-    end
-    for k,old in pairs(previousRoster) do
-      if not roster[k] or (old.guid and roster[k].guid and old.guid~=roster[k].guid) then
-        self.store.departed[k]=self:Now(); self.store.records[k]=nil
-      end
-    end
-    for k,v in pairs(roster) do
-      local old=self.store.memberGUIDs[k]
-      if old and v.guid and old~=v.guid then self.store.departed[k]=self:Now(); self.store.records[k]=nil end
-      if v.guid then self.store.memberGUIDs[k]=v.guid end
-    end
-    self:Changed()
-  end
+  if changed then self:Changed() end
   return true
 end
 function B:ResumePortrait()
@@ -189,7 +202,7 @@ end
 function B:IsOfficer(owner)
   local r=self.roster[owner]; return r and type(r.rank)=="number" and r.rank>=0 and r.rank<2
 end
-function B:CanDecide(owner) return owner==self.me or self:IsOfficer(self.me) end
+function B:CanDecide(owner) return self:Ready() and (owner==self.me or self:IsOfficer(self.me)) end
 B.tierNames={"Annoyance","Ganker","Corpse Camper","Guild Nemesis","Most Wanted"}
 B.tierColors={"ffb0b0b0","ffffd100","ffff9933","ffff4040","ffff2020"}
 B.defaultPoints={25,50,100,250,500}

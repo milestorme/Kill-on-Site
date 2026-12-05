@@ -1,18 +1,20 @@
 local T = _G.KillOnSight_BountyText or function(s) return s end
 local B=_G.KillOnSight_Bounty
 function B:DecisionRows()
-  local out={}; local deps={}; self.decisionDeps=deps; if not self:Ready() then return out end
+  local out={}; local deps={}; self.decisionDeps=deps; if not self:HasStore() then return out end
   for owner,records in pairs(self.store.records) do
-    if self.roster[owner] then for id,r in pairs(records) do
+    for id,r in pairs(records) do
       if r.kind=="D" then
         local c=self:Record(r.cowner,r.cid); local bo=r.bowner or owner; local b=self:Record(bo,r.bid)
         deps[r.cowner.."|"..r.cid]=true; deps[bo.."|"..r.bid]=true
-        if (owner==bo or self:IsOfficer(owner)) and self.roster[bo] and r.cowner~=owner and r.cowner~=bo and self.roster[r.cowner] and c and c.kind=="C" and b and b.kind=="B" and c.bowner==bo and c.bid==r.bid and c.brev==r.brev and r.brev==1 and r.points==b.points and self:Key(c.target)==self:Key(b.target) then
+        -- Legacy officer decisions did not persist authorization. Capture it only from a valid roster.
+        if owner~=bo and r.officerAuthorized==nil and self:Ready() and self:IsOfficer(owner) then r.officerAuthorized=true end
+        if (owner==bo or r.officerAuthorized==true) and r.cowner~=owner and r.cowner~=bo and c and c.kind=="C" and b and b.kind=="B" and c.bowner==bo and c.bid==r.bid and c.brev==r.brev and r.brev==1 and r.points==b.points and self:Key(c.target)==self:Key(b.target) then
           local at,seq=id:match("^(%d+)%.(%d+)$")
           out[#out+1]={owner=owner,bowner=bo,id=id,record=r,claim=c,bounty=b,at=tonumber(at),seq=tonumber(seq)}
         end
       end
-    end end
+    end
   end
   table.sort(out,function(a,b)
     if a.at~=b.at then return a.at<b.at end
@@ -41,7 +43,7 @@ function B:IsCompleted(owner,id,r) return not r.repeatable and self.completed an
 function B:Claim(owner,id,evidence,note)
   if not self:Ready() then return false,"Guild roster not ready" end
   local b=self:Record(owner,id)
-  if not b or b.kind~="B" or not b.active or self:IsCompleted(owner,id,b) or not self.roster[owner] then return false,"Bounty is no longer active" end
+  if not b or b.kind~="B" or not b.active or self:IsCompleted(owner,id,b) then return false,"Bounty is no longer active" end
   if owner==self.me then return false,"Cannot claim your own bounty" end
   for cid,c in pairs(self.store.records[self.me] or {}) do
     if c.kind=="C" and c.bowner==owner and c.bid==id and not self.decisions[self.me.."|"..cid] then return false,"A claim is already pending" end
@@ -56,7 +58,7 @@ end
 function B:Decide(owner,id,approved)
   if not self:Ready() then return false,"Guild roster not ready" end
   local c=self:Record(owner,id); local b=c and c.kind=="C" and self:Record(c.bowner,c.bid)
-  if not c or c.kind~="C" or not self:CanDecide(c.bowner) or not b or b.kind~="B" or c.brev~=1 or self:Key(c.target)~=self:Key(b.target) or owner==self.me or owner==c.bowner then return false,"Creator or officer approval required; no self-approval" end
+  if not self.roster[owner] or not c or c.kind~="C" or not self:CanDecide(c.bowner) or not b or b.kind~="B" or c.brev~=1 or self:Key(c.target)~=self:Key(b.target) or owner==self.me or owner==c.bowner then return false,"Creator or officer approval required; no self-approval" end
   if self.decisions[owner.."|"..id] then return false,"Claim already decided" end
   if approved and (not b.active or self:IsCompleted(c.bowner,c.bid,b)) then return false,"Bounty no longer active" end
   return self:Write({kind="D",id=self:NewID(),rev=1,cowner=owner,cid=id,bid=c.bid,brev=c.brev,points=b.points,bowner=c.bowner~=self.me and c.bowner or nil,approved=not not approved})

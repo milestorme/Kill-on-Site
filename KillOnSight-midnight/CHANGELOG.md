@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.1.2 - Critical Bounty Data Preservation Hotfix (Retail Midnight)
+
+### Fixed
+- Fixed a critical bounty data-loss bug where guild roster refreshes could incorrectly mark members as departed and remove their bounty records.
+- Guild roster changes no longer delete, archive or hide stored bounty offers, claims or withdrawals. Membership checks now govern communication and new participation rather than bounty lifecycle.
+- Preserve validated approval history and awarded leaderboard points across roster changes; current permissions still apply to new claims and decisions.
+- Recover records archived by the earlier preservation build when loading the guild scope, retaining newer revisions and preserving conflicts separately. Clear obsolete departure cutoffs without reopening explicitly withdrawn offers.
+
+### Compatibility
+- Existing SavedVariables, guild isolation, communication protocol and self-claim restrictions are retained.
+- All guildmates should update to 4.1.2 promptly. Older clients remain vulnerable to the original bug. Records already permanently deleted require a surviving backup or other copy.
+
 ## 4.1.1 - Bounty and Revenge Usability Update (Retail Midnight)
 
 ### Added

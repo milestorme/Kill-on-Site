@@ -39,7 +39,7 @@ function B:SelfTest(quiet)
     x:Receive(B.prefix,"B|1000.99|1|Enemy Tester|9|1|1|fake","PARTY",b); check(not x:Get("Enemy Tester"),"reject channel")
     check(not x:Decode("B|1.2|1|Enemy Tester|-1|1|1|bad"),"reject negative")
     check(not x:Decode("B|1.2|1|Enemy Tester|1|1|1|bad|extra"),"reject malformed")
-    x.roster[b]=nil; x:Changed(); check(not x.leaders[b],"departed member removed")
+    x.roster[b]=nil; x:Changed(); check(x.leaders[b].points==500,"departed member retains approved reward")
     -- Independent three-member officer, edit and history scenario.
     local officer="charlie tester"
     x,y=fixture(a),fixture(b)
@@ -95,8 +95,8 @@ function B:SelfTest(quiet)
     local fresh=fixture(officer); fresh.roster[officer]={name="Charlie Tester",rank=1}; fresh.roster[a].online=false; fresh.roster[a].guid="Wrong-GUID"
     relay(y,fresh,a,r); check(not fresh:Record(a,bid),"wrong guild identity rejected")
     fresh.roster[a].guid="Player-A"; fresh.roster[a].online=true; relay(y,fresh,a,r); check(not fresh:Record(a,bid),"online author must send direct")
-    fresh.roster[a].online=false; fresh.store.departed={[a]=1000}; relay(y,fresh,a,r); check(not fresh:Record(a,bid),"prior membership replay rejected")
-    fresh.store.departed=nil; fresh.roster[a]=nil; relay(y,fresh,a,r); check(not fresh:Record(a,bid),"departed author rejected")
+    fresh.roster[a].online=false; fresh.store.departed={[a]=1000}; relay(y,fresh,a,r); check(fresh:Record(a,bid) and fresh:Record(a,bid).rev==r.rev,"legacy departure cutoff cannot block recovery")
+    fresh.store.departed=nil; fresh.store.records[a]=nil; fresh:Changed(); fresh.roster[a]=nil; relay(y,fresh,a,r); check(not fresh:Record(a,bid),"departed author rejected")
     local own=fixture(a); own.roster[a].online=false; own.roster[a].guid="Player-A"; relay(y,own,a,r); check(not own:Record(a,bid),"cannot relay into own namespace")
     -- Recovered, unverified terms can be corrected by the actual author.
     fresh.roster[a]={name="Alpha Tester",online=false,guid="Player-A"}

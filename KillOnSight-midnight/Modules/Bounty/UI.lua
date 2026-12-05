@@ -244,28 +244,28 @@ function B:CreatePanel(parent)
     local ready=B:Ready(); self.post:SetEnabled(not not ready); self.settings:SetEnabled(not not ready); self.notifications:SetEnabled(not not ready); self.closed:SetShown(self.mode=="Board" or self.mode=="Revenge"); self.closedText:SetShown(self.mode=="Board" or self.mode=="Revenge"); self.closedText:SetText(T(self.mode=="Revenge" and "Show completed" or "Show closed")); self.syncStatus:SetText(B:SyncDisplay())
     local rows,claimMap={},{}; local filter=self.search:GetText():lower(); local open=0
     local function add(x) if filter=="" or x.hay:lower():find(filter,1,true) then rows[#rows+1]=x end end
-    if ready and self.mode~="Revenge" then
+    if B:HasStore() and self.mode~="Revenge" then
       if self.mode~="Leaderboard" then
-      for owner,records in pairs(B.store.records) do if B.roster[owner] then for id,r in pairs(records) do if r.kind=="C" and B.roster[r.bowner] then
+      for owner,records in pairs(B.store.records) do for id,r in pairs(records) do if r.kind=="C" then
         local b=B:Record(r.bowner,r.bid); if b and b.kind=="B" then
           local st=B.decisions[owner.."|"..id] or ((b.active and not B:IsCompleted(r.bowner,r.bid,b)) and "Pending" or "Unavailable")
-          local item={owner=owner,id=id,record=r,status=st,key=owner.."|"..id,name=r.target,author=B.roster[owner].name,creator=B.roster[r.bowner].name,points=b.points,type=r.evidence,hay=r.target.." "..owner.." "..r.bowner.." "..(r.note or "")}
+          local item={owner=owner,id=id,record=r,status=st,key=owner.."|"..id,name=r.target,author=(B.roster[owner] or {}).name or owner,creator=(B.roster[r.bowner] or {}).name or r.bowner,points=b.points,type=r.evidence,hay=r.target.." "..owner.." "..r.bowner.." "..(r.note or "")}
           local k=r.bowner.."|"..r.bid; claimMap[k]=claimMap[k] or {}; table.insert(claimMap[k],item)
           if self.mode=="Claims" then add(item) end
         end
-      end end end end
+      end end end
       end
       if self.mode=="Board" then
-        for owner,records in pairs(B.store.records) do if B.roster[owner] then for id,r in pairs(records) do if r.kind=="B" then
+        for owner,records in pairs(B.store.records) do for id,r in pairs(records) do if r.kind=="B" then
           local st=status(owner,id,r); if st=="Open" then open=open+1 end
           if st=="Open" or self.closed:GetChecked() then
             local key=owner.."|"..id; local claims=claimMap[key] or {}; local pending,approved=0,0; for _,c in ipairs(claims) do if c.status=="Pending" then pending=pending+1 elseif c.status=="Approved" then approved=approved+1 end end
-            local a=B.roster[owner].name
+            local a=(B.roster[owner] or {}).name or owner
             add({key=key,owner=owner,id=id,record=r,status=st,name=r.target,points=r.points,author=a,claims=pending*10000+approved,type=r.repeatable and "Repeat" or "Once",hay=r.target.." "..a.." "..r.note.." "..(filter~="" and (stats(r.target).guild or "") or ""),pending=pending,approved=approved})
           end
-        end end end end
+        end end end
       elseif self.mode=="Leaderboard" then
-        for owner,r in pairs(B.leaders or {}) do local n=B.roster[owner].name; add({key=owner,name=n,points=r.points,claims=r.kills,hay=n}) end
+        for owner,r in pairs(B.leaders or {}) do local n=(B.roster[owner] or {}).name or owner; add({key=owner,name=n,points=r.points,claims=r.kills,hay=n}) end
       end
     end
     if self.mode=="Revenge" then
@@ -311,7 +311,7 @@ function B:CreatePanel(parent)
       local t=B:Get(r.target); self.body:SetText("|c"..c..T("%d pts"):format(r.points).." ("..tier..")|r   "..state(x.status).."   "..(r.repeatable and T("Repeatable") or T("One-time")).."\n"..T("Posted by %s"):format(who(x.owner)).."  -  "..esc(stamp(x.id))..(r.cached and "  |cffffbb55("..T("Cached")..")|r" or "").."\n"..esc(r.note).."\n"..(t and (T("%d active contributor(s), %d total points"):format(t.count,t.points)) or ""))
       claims=claimMap[x.key] or {}; self.claimHeader:SetText(T("Claims").."  ("..#claims..")")
       local mine=x.owner==B.me; local pending=false; for _,item in ipairs(claims) do if item.owner==B.me and item.status=="Pending" then pending=true end end
-      self.action:SetShown(not mine and x.status=="Open" and not pending); self.edit:SetShown(mine and x.status=="Open"); self.close:SetShown(mine and x.status=="Open")
+      self.action:SetShown(not not (ready and not mine and x.status=="Open" and not pending)); self.edit:SetShown(not not (ready and mine and x.status=="Open")); self.close:SetShown(not not (ready and mine and x.status=="Open"))
     elseif self.mode=="Revenge" then
       self.title:SetText(x and colored(x.name) or T("Revenge")); self.sub:SetText(x and state(x.status) or T("Personal revenge targets"))
       self.body:SetText(x and (T("Verified deaths: %d / Revenge kills: %d"):format(x.deaths,x.kills).."\n"..T("Last death")..": "..date("%d %b %Y %H:%M",x.at).."\n"..T("Last revenge")..": "..(x.last>0 and date("%d %b %Y %H:%M",x.last) or "--")) or T("No target selected. Select a revenge target for details."))
@@ -327,7 +327,7 @@ function B:CreatePanel(parent)
     table.sort(claims,function(a,b) if a.status~=b.status then if a.status=="Pending" then return true elseif b.status=="Pending" then return false end end; return a.key<b.key end)
     self.claimOffset=math.min(self.claimOffset,math.max(0,#claims-3)); self.prevClaim:SetShown(#claims>3); self.nextClaim:SetShown(#claims>3); self.claimCount:SetText(#claims>3 and T("%d-%d of %d"):format(self.claimOffset+1,math.min(self.claimOffset+3,#claims),#claims) or "")
     for i,r in ipairs(self.claimRows) do local c=claims[self.claimOffset+i]; r.item=c; r:SetShown(c~=nil); if c then
-      local cr=c.record; r.text:SetText(who(c.owner)..(cr.cached and " |cffffbb55("..T("Cached")..")|r" or "").."  "..state(c.status).."  "..(cr.evidence=="kill" and "|cff40ff40"..T("Killing blow reported").."|r" or T("Manual")).."\n"..esc(stamp(c.id)).."  "..esc(cr.zone).."  "..esc(cr.note)); local can=c.status=="Pending" and B:CanDecide(cr.bowner) and c.owner~=B.me and c.owner~=cr.bowner; r.yes:SetShown(not not can); r.no:SetShown(not not can)
+      local cr=c.record; r.text:SetText(who(c.owner)..(cr.cached and " |cffffbb55("..T("Cached")..")|r" or "").."  "..state(c.status).."  "..(cr.evidence=="kill" and "|cff40ff40"..T("Killing blow reported").."|r" or T("Manual")).."\n"..esc(stamp(c.id)).."  "..esc(cr.zone).."  "..esc(cr.note)); local can=ready and B.roster[c.owner] and c.status=="Pending" and B:CanDecide(cr.bowner) and c.owner~=B.me and c.owner~=cr.bowner; r.yes:SetShown(not not can); r.no:SetShown(not not can)
     end end
   end
   p:SetScript("OnShow",function() p:Refresh() end); p:SetScript("OnHide",function() if p.modal then p.modal:Hide() end end); p:Hide(); return p
