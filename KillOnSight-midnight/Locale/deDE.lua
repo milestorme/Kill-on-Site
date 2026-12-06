@@ -35,10 +35,8 @@ L.REMOVED_PLAYER = "Spieler entfernt: %s"
 L.SEEN = "%s in der Nähe gesichtet: %s%s"
 L.SEEN_GUILD = "Gilde von %s in der Nähe: %s (%s)%s"
 L.SEEN_HIDDEN = "Versteckt entdeckt: %s"
-L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "Gilde hinzufügen"
 L.UI_ADD_KOS = "KoS hinzufügen"
-L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "Angegriffen"
 L.UI_CLEAR = "Leeren"
 L.UI_CLOSE = "Schließen"
@@ -65,7 +63,6 @@ L.UI_FACTION = "Fraktion"
 L.UI_INSTANCES = "In Instanzen benachrichtigen"
 L.UI_LAST_SEEN = "Zuletzt gesehen"
 L.UI_CLASS = "Klasse"
-L.UI_NAME = "Name"
 L.UI_NEARBY_ALPHA = "Nah-Transparenz"
 L.UI_NEARBY_AUTOHIDE = "Automatisch ausblenden, wenn leer"
 L.UI_DISABLE_GOBLIN_TOWNS = "Warnungen in Beutebucht / Gadgetzan deaktivieren"
@@ -82,11 +79,8 @@ L.UI_NEARBY_BACKGROUND = "Hintergrund (Nähe)"
 L.UI_NEARBY_NAME_FONT = "Schriftart der Namen in der Nähe"
 L.UI_NEARBY_NAME_SIZE = "Schriftgröße der Namen in der Nähe"
 L.UI_NEARBY_MAX_ROWS = "Max. Zeilen in der Nähe"
-L.UI_OPTIONS = "Options"
 
 L.UI_OPTIONS_TITLE = "Optionen"
-L.UI_REMOVE = "Remove"
-L.UI_SOUND = "Ton"
 L.UI_ALERT_VOLUME = "Alarmlautstärke"
 L.UI_STEALTH = "Schleich-Erkennung"
 L.UI_STEALTH_ADD_NEARBY = "Versteckte zur Nah-Liste hinzufügen"
@@ -139,26 +133,17 @@ L.UI_STATS_LOSES = "Niederlage"
 L.UI_STATS_RESET_CONFIRM = "Feindstatistik zurücksetzen?"
 L.UI_STATS_FIRSTSEEN = "Zuerst gesehen"
 L.UI_STATS_SORT_LASTSEEN = "Zuletzt gesehen"
-L.UI_STATS_SORT_NAME = "Name"
 L.UI_STATS_SORT_SEEN = "Gesehen"
 L.UI_STATS_SORT_WINS = "Siege"
 L.UI_STATS_SORT_LOSES = "Niederlagen"
 
-L.TT_MINIMAP_TITLE = 'Kill on Sight'
 
-L.TT_MINIMAP_LEFTCLICK = 'Linksklick: Öffnen/Schließen'
 
-L.TT_MINIMAP_RIGHTCLICK = 'Rechtsklick: Menü'
 
-L.TT_ON_KOS = 'Auf KoS-Liste'
 
-L.TT_GUILD_KOS = 'Gilden-KoS'
 
-L.TT_LEVEL_FMT = 'Stufe %s'
 
-L.UI_STEALTH_CHAT = "Chat notification"
 
-L.UI_NEARBY_SOUND = "Nearby list sound"
 
 
 -- Added/updated for new 3.0.x UI & features

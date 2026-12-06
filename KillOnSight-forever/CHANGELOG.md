@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.1.3 - KoS Bounty Placement and Localisation (WoW Forever)
+
+### Added
+- Added a Place Bounty button to the player KoS list in Options, opening the existing bounty dialog with the selected player prefilled.
+- Keep the action disabled without a valid selection, clear stale selections, and validate the selected player using full First Last identity rules.
+
+### Fixed
+- Completed a localisation key audit across all 16 included locales, filling missing bounty, synchronisation, Revenge and selection messages.
+- Removed redundant localisation assignments and checked translation keys and format placeholders for consistency.
+- Localised the Stats share selection warning using the existing selection message.
+
+### Compatibility
+- Retained existing bounty data preservation, SavedVariables, guild synchronisation and communication protocol. No new polling or recurring processing.
+
 ## 4.1.2 - Critical Bounty Data Preservation Hotfix (WoW Forever)
 
 ### Fixed

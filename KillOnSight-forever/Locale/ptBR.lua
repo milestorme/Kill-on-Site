@@ -35,10 +35,8 @@ L.REMOVED_PLAYER = "Jogador removido: %s"
 L.SEEN = "%s avistado por perto: %s%s"
 L.SEEN_GUILD = "Guilda de %s avistada por perto: %s (%s)%s"
 L.SEEN_HIDDEN = "Oculto detectado: %s"
-L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "Adicionar guilda"
 L.UI_ADD_KOS = "Adicionar KoS"
-L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "Atacado"
 L.UI_CLEAR = "Limpar"
 L.UI_CLOSE = "Fechar"
@@ -82,10 +80,8 @@ L.UI_NEARBY_BACKGROUND = "Fundo (Próximos)"
 L.UI_NEARBY_NAME_FONT = "Fonte dos nomes próximos"
 L.UI_NEARBY_NAME_SIZE = "Tamanho da fonte dos nomes próximos"
 L.UI_NEARBY_MAX_ROWS = "Máx. linhas em próximos"
-L.UI_OPTIONS = "Options"
 
 L.UI_OPTIONS_TITLE = "Opções"
-L.UI_REMOVE = "Remove"
 L.UI_SOUND = "Som"
 L.UI_ALERT_VOLUME = "Volume dos alertas"
 L.UI_STEALTH = "Detecção de furtividade"
@@ -144,21 +140,13 @@ L.UI_STATS_SORT_SEEN = "Visto"
 L.UI_STATS_SORT_WINS = "Vitórias"
 L.UI_STATS_SORT_LOSES = "Derrotas"
 
-L.TT_MINIMAP_TITLE = 'Kill on Sight'
 
-L.TT_MINIMAP_LEFTCLICK = 'Clique esquerdo: Abrir/Fechar'
 
-L.TT_MINIMAP_RIGHTCLICK = 'Clique direito: Menu'
 
-L.TT_ON_KOS = 'Na lista KoS'
 
-L.TT_GUILD_KOS = 'KoS da guilda'
 
-L.TT_LEVEL_FMT = 'Nível %s'
 
-L.UI_STEALTH_CHAT = "Chat notification"
 
-L.UI_NEARBY_SOUND = "Nearby list sound"
 
 
 -- Added/updated for new 3.0.x UI & features

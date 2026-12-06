@@ -1094,6 +1094,22 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   sharePlayers:SetPoint("RIGHT", remBtn, "LEFT", -6, 0)
   sharePlayers:Disable()
 
+  -- The selected row, not the current target or editable name box, owns this action.
+  local placeBounty = MakeButton(pPlayers, T("Place Bounty"), 185, 22)
+  placeBounty:SetPoint("BOTTOMRIGHT", pPlayers, "BOTTOMRIGHT", -10, 4)
+  placeBounty:Disable()
+  placeBounty:SetScript("OnClick", function()
+    local entry = pPlayers._selected and DB:GetData().players[pPlayers._selected]
+    local bounty = _G.KillOnSight_Bounty
+    if not entry or not bounty then return end
+    local name = bounty:Name(entry.name)
+    if not name then
+      bounty:Print(T("Select a KoS entry with a full name."))
+      return
+    end
+    bounty:Open(name)
+  end)
+
   addBtn = MakeButton(pPlayers, L.UI_ADD, 80, 22)
   addBtn:SetPoint("RIGHT", sharePlayers, "LEFT", -6, 0)
   sharePlayers:SetScript("OnClick", function()
@@ -1125,14 +1141,23 @@ local pPlayers = CreateFrame("Frame", nil, frame)
     {key="note", title=(L.UI_NOTES or "Notes"), width=60},
   })
   list:SetPoint("TOPLEFT", 0, -42)
-  list:SetPoint("BOTTOMRIGHT", 0, 0)
+  list:SetPoint("BOTTOMRIGHT", 0, 32)
 
   pPlayers._list = list
   pPlayers._selected = nil
+  function pPlayers:_UpdateSelection()
+    local entry = self._selected and DB:GetData().players[self._selected]
+    if not entry then
+      self._selected = nil
+      self._list.selectedKey = nil
+    end
+    placeBounty:SetEnabled(entry ~= nil and _G.KillOnSight_Bounty ~= nil)
+    sharePlayers:SetEnabled(entry ~= nil)
+  end
   list.onSelect = function(k)
     pPlayers._selected = k
-    sharePlayers:Enable()
-    local e = DB:GetData().players[k]
+    pPlayers:_UpdateSelection()
+    local e = k and DB:GetData().players[k]
     if e and e.name then nameBox:SetText(e.name) end
   end
 
@@ -1190,6 +1215,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
     pPlayers._selected = nil
     if pPlayers._list then pPlayers._list.selectedKey = nil end
     sharePlayers:Disable()
+    placeBounty:Disable()
     nameBox:SetText("")
     GUI:RefreshAll()
     UpdateAddState()
@@ -1588,7 +1614,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
     local key = pStats._selected or (pStats._list and pStats._list.selectedKey)
     local entry = key and (DB:GetData().statsPlayers or {})[key]
     if not entry then
-      Print("Select a Stats entry to share.")
+      Print(L.UI_SHARE_SELECT_ONE)
       return
     end
     local name = entry.fullName or entry.name or key
@@ -2711,6 +2737,7 @@ function GUI:RefreshAll()
     SortNewestEntries(out)
     frame._honorPanel._list:SetData(out)
   elseif activeTab == 1 and frame._playersPanel and frame._playersPanel._list then
+    frame._playersPanel:_UpdateSelection()
     frame._playersPanel._list:SetData(BuildPlayers())
   elseif activeTab == 2 and frame._guildsPanel and frame._guildsPanel._list then
     frame._guildsPanel._list:SetData(BuildGuilds())

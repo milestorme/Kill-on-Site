@@ -35,10 +35,8 @@ L.REMOVED_PLAYER = "Speler verwijderd: %s"
 L.SEEN = "%s gespot in de buurt: %s%s"
 L.SEEN_GUILD = "Gilde van %s in de buurt: %s (%s)%s"
 L.SEEN_HIDDEN = "Verborgen gedetecteerd: %s"
-L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "Gilde toevoegen"
 L.UI_ADD_KOS = "KoS toevoegen"
-L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "Aangevallen"
 L.UI_CLEAR = "Wissen"
 L.UI_CLOSE = "Sluiten"
@@ -82,10 +80,8 @@ L.UI_NEARBY_BACKGROUND = "Achtergrond (in de buurt)"
 L.UI_NEARBY_NAME_FONT = "Lettertype van namen in de buurt"
 L.UI_NEARBY_NAME_SIZE = "Lettergrootte van namen in de buurt"
 L.UI_NEARBY_MAX_ROWS = "Max. regels in de buurt"
-L.UI_OPTIONS = "Options"
 
 L.UI_OPTIONS_TITLE = "Opties"
-L.UI_REMOVE = "Remove"
 L.UI_SOUND = "Geluid"
 L.UI_ALERT_VOLUME = "Waarschuwingsvolume"
 L.UI_STEALTH = "Stealth-detectie"
@@ -101,8 +97,6 @@ L.UI_TAB_PLAYERS = "Spelers"
 L.UI_TAB_STATS = "Statistieken"
 L.UI_THROTTLE = "Beperking (s)"
 L.UI_TITLE = "Kill on Sight"
-L.UI_TYPE = "Type"
-L.UI_ZONE = "Zone"
 L.UI_REMOVE_KOS = "KoS verwijderen"
 L.UI_CLEAR_NEARBY = "Dichtbij-lijst wissen"
 L.UI_NEARBY_COUNT = "Dichtbij: %d"
@@ -112,7 +106,6 @@ L.UI_BANNER_TIMING = "Banner-timing"
 L.UI_BANNER_HOLD_HELP = "Hoe lang de waarschuwing volledig zichtbaar blijft voordat hij vervaagt."
 L.UI_BANNER_FADE_HELP = "Hoe lang de waarschuwing soepel vervaagt."
 L.UI_LIST_PLAYERS = "Spelers: %s"
-L.UI_LIST_GUILDS = "Guilds: %s"
 
 
 L.MSG_LOADED = "Geladen. Typ /kos show"
@@ -144,21 +137,13 @@ L.UI_STATS_SORT_SEEN = "Gezien"
 L.UI_STATS_SORT_WINS = "Overwinningen"
 L.UI_STATS_SORT_LOSES = "Nederlagen"
 
-L.TT_MINIMAP_TITLE = 'Kill on Sight'
 
-L.TT_MINIMAP_LEFTCLICK = 'Linkerklik: Openen/Sluiten'
 
-L.TT_MINIMAP_RIGHTCLICK = 'Rechterklik: Menu'
 
-L.TT_ON_KOS = 'Op KoS-lijst'
 
-L.TT_GUILD_KOS = 'Guild-KoS'
 
-L.TT_LEVEL_FMT = 'Level %s'
 
-L.UI_STEALTH_CHAT = "Chat notification"
 
-L.UI_NEARBY_SOUND = "Nearby list sound"
 
 
 -- Added/updated for new 3.0.x UI & features

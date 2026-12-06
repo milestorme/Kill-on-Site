@@ -35,10 +35,8 @@ L.REMOVED_PLAYER = "Игрок удалён: %s"
 L.SEEN = "%s рядом: %s%s"
 L.SEEN_GUILD = "Гильдия %s рядом: %s (%s)%s"
 L.SEEN_HIDDEN = "Обнаружен скрытник: %s"
-L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "Добавить гильдию"
 L.UI_ADD_KOS = "Добавить KoS"
-L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "Атакован"
 L.UI_CLEAR = "Очистить"
 L.UI_CLOSE = "Закрыть"
@@ -82,10 +80,8 @@ L.UI_NEARBY_BACKGROUND = "Фон (рядом)"
 L.UI_NEARBY_NAME_FONT = "Шрифт имён рядом"
 L.UI_NEARBY_NAME_SIZE = "Размер шрифта имён рядом"
 L.UI_NEARBY_MAX_ROWS = "Макс. строк в \"Рядом\""
-L.UI_OPTIONS = "Options"
 
 L.UI_OPTIONS_TITLE = "Настройки"
-L.UI_REMOVE = "Remove"
 L.UI_SOUND = "Звук"
 L.UI_ALERT_VOLUME = "Громкость оповещений"
 L.UI_STEALTH = "Обнаружение скрытности"
@@ -144,21 +140,13 @@ L.UI_STATS_SORT_SEEN = "Видели"
 L.UI_STATS_SORT_WINS = "Победы"
 L.UI_STATS_SORT_LOSES = "Поражения"
 
-L.TT_MINIMAP_TITLE = 'Kill on Sight'
 
-L.TT_MINIMAP_LEFTCLICK = 'ЛКМ: Открыть/Закрыть'
 
-L.TT_MINIMAP_RIGHTCLICK = 'ПКМ: Меню'
 
-L.TT_ON_KOS = 'В списке KoS'
 
-L.TT_GUILD_KOS = 'KoS гильдии'
 
-L.TT_LEVEL_FMT = 'Уровень %s'
 
-L.UI_STEALTH_CHAT = "Chat notification"
 
-L.UI_NEARBY_SOUND = "Nearby list sound"
 
 
 -- Added/updated for new 3.0.x UI & features

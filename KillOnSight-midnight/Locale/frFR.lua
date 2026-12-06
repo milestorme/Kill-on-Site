@@ -35,10 +35,8 @@ L.REMOVED_PLAYER = "Joueur retiré : %s"
 L.SEEN = "%s repéré à proximité : %s%s"
 L.SEEN_GUILD = "Guilde de %s à proximité : %s (%s)%s"
 L.SEEN_HIDDEN = "Camouflé détecté : %s"
-L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "Ajouter une guilde"
 L.UI_ADD_KOS = "Ajouter KoS"
-L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "Attaqué"
 L.UI_CLEAR = "Effacer"
 L.UI_CLOSE = "Fermer"
@@ -82,10 +80,8 @@ L.UI_NEARBY_BACKGROUND = "Arrière-plan (Proximité)"
 L.UI_NEARBY_NAME_FONT = "Police des noms à proximité"
 L.UI_NEARBY_NAME_SIZE = "Taille de police des noms à proximité"
 L.UI_NEARBY_MAX_ROWS = "Lignes max. à proximité"
-L.UI_OPTIONS = "Options"
 
 L.UI_OPTIONS_TITLE = "Options"
-L.UI_REMOVE = "Remove"
 L.UI_SOUND = "Son"
 L.UI_ALERT_VOLUME = "Volume des alertes"
 L.UI_STEALTH = "Détection furtive"
@@ -101,8 +97,6 @@ L.UI_TAB_PLAYERS = "Joueurs"
 L.UI_TAB_STATS = "Statistiques"
 L.UI_THROTTLE = "Limitation (s)"
 L.UI_TITLE = "Kill on Sight"
-L.UI_TYPE = "Type"
-L.UI_ZONE = "Zone"
 L.UI_REMOVE_KOS = "Retirer KoS"
 L.UI_CLEAR_NEARBY = "Vider la liste proche"
 L.UI_NEARBY_COUNT = "Proches : %d"
@@ -144,21 +138,13 @@ L.UI_STATS_SORT_SEEN = "Vu"
 L.UI_STATS_SORT_WINS = "Victoires"
 L.UI_STATS_SORT_LOSES = "Défaites"
 
-L.TT_MINIMAP_TITLE = 'Kill on Sight'
 
-L.TT_MINIMAP_LEFTCLICK = 'Clic gauche : Ouvrir/Fermer'
 
-L.TT_MINIMAP_RIGHTCLICK = 'Clic droit : Menu'
 
-L.TT_ON_KOS = 'Sur la liste KoS'
 
-L.TT_GUILD_KOS = 'KoS de guilde'
 
-L.TT_LEVEL_FMT = 'Niveau %s'
 
-L.UI_STEALTH_CHAT = "Chat notification"
 
-L.UI_NEARBY_SOUND = "Nearby list sound"
 
 
 -- Added/updated for new 3.0.x UI & features

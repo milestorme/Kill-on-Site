@@ -35,10 +35,8 @@ L.REMOVED_PLAYER = "已移除玩家：%s"
 L.SEEN = "附近发现%s：%s%s"
 L.SEEN_GUILD = "附近发现%s的公会：%s（%s）%s"
 L.SEEN_HIDDEN = "发现潜行：%s"
-L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "添加公会"
 L.UI_ADD_KOS = "添加 KoS"
-L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "被攻击"
 L.UI_CLEAR = "清除"
 L.UI_CLOSE = "关闭"
@@ -82,10 +80,8 @@ L.UI_NEARBY_BACKGROUND = "附近背景"
 L.UI_NEARBY_NAME_FONT = "附近名字字体"
 L.UI_NEARBY_NAME_SIZE = "附近名字字号"
 L.UI_NEARBY_MAX_ROWS = "附近最大行数"
-L.UI_OPTIONS = "Options"
 
 L.UI_OPTIONS_TITLE = "选项"
-L.UI_REMOVE = "Remove"
 L.UI_SOUND = "声音"
 L.UI_ALERT_VOLUME = "警报音量"
 L.UI_STEALTH = "潜行侦测"
@@ -144,21 +140,13 @@ L.UI_STATS_SORT_SEEN = "出现"
 L.UI_STATS_SORT_WINS = "胜利"
 L.UI_STATS_SORT_LOSES = "失败"
 
-L.TT_MINIMAP_TITLE = 'Kill on Sight'
 
-L.TT_MINIMAP_LEFTCLICK = '左键：打开/关闭'
 
-L.TT_MINIMAP_RIGHTCLICK = '右键：菜单'
 
-L.TT_ON_KOS = '在KoS列表'
 
-L.TT_GUILD_KOS = '公会KoS'
 
-L.TT_LEVEL_FMT = '等级 %s'
 
-L.UI_STEALTH_CHAT = "Chat notification"
 
-L.UI_NEARBY_SOUND = "Nearby list sound"
 
 
 -- Added/updated for new 3.0.x UI & features

@@ -35,10 +35,8 @@ L.REMOVED_PLAYER = "플레이어 제거: %s"
 L.SEEN = "근처에서 %s 발견: %s%s"
 L.SEEN_GUILD = "근처에서 %s의 길드 발견: %s (%s)%s"
 L.SEEN_HIDDEN = "은신 감지: %s"
-L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "길드 추가"
 L.UI_ADD_KOS = "KoS 추가"
-L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "공격 받음"
 L.UI_CLEAR = "지우기"
 L.UI_CLOSE = "닫기"
@@ -82,10 +80,8 @@ L.UI_NEARBY_BACKGROUND = "근처 배경"
 L.UI_NEARBY_NAME_FONT = "근처 이름 글꼴"
 L.UI_NEARBY_NAME_SIZE = "근처 이름 크기"
 L.UI_NEARBY_MAX_ROWS = "근처 최대 행 수"
-L.UI_OPTIONS = "Options"
 
 L.UI_OPTIONS_TITLE = "옵션"
-L.UI_REMOVE = "Remove"
 L.UI_SOUND = "소리"
 L.UI_ALERT_VOLUME = "경고 음량"
 L.UI_STEALTH = "은신 감지"
@@ -144,21 +140,13 @@ L.UI_STATS_SORT_SEEN = "목격"
 L.UI_STATS_SORT_WINS = "승리"
 L.UI_STATS_SORT_LOSES = "패배"
 
-L.TT_MINIMAP_TITLE = 'Kill on Sight'
 
-L.TT_MINIMAP_LEFTCLICK = '왼쪽 클릭: 열기/닫기'
 
-L.TT_MINIMAP_RIGHTCLICK = '오른쪽 클릭: 메뉴'
 
-L.TT_ON_KOS = 'KoS 목록에 있음'
 
-L.TT_GUILD_KOS = '길드 KoS'
 
-L.TT_LEVEL_FMT = '레벨 %s'
 
-L.UI_STEALTH_CHAT = "Chat notification"
 
-L.UI_NEARBY_SOUND = "Nearby list sound"
 
 
 -- Added/updated for new 3.0.x UI & features

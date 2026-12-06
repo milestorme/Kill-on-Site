@@ -26,7 +26,6 @@ L.ADDED_PLAYER = "Spiller tilføjet til %s: %s"
 L.ADDON_PREFIX = "KILLONSIGHT"
 L.CMD_HELP = "Kommandoer: /kos help | show | add [navn] | remove <navn> | addguild <guild> | removeguild <guild> | list | statsprune"
 L.CMD_VERSION = '/kos version - Vis den installerede addonversion.'
-L.GUILD_KOS = "Guild-KoS"
 L.HIDDEN = "Skjult"
 L.KOS = "KoS"
 L.NOT_FOUND = "Ikke fundet: %s"
@@ -35,10 +34,8 @@ L.REMOVED_PLAYER = "Spiller fjernet: %s"
 L.SEEN = "%s set i nærheden: %s%s"
 L.SEEN_GUILD = "%s's guild set i nærheden: %s (%s)%s"
 L.SEEN_HIDDEN = "Skjult registreret: %s"
-L.UI_ADD = "Add"
 L.UI_ADD_GUILD = "Tilføj guild"
 L.UI_ADD_KOS = "Tilføj KoS"
-L.UI_ALERT_NEW = "Alert on new nearby enemy"
 L.UI_ATTACKED_AT = "Angrebet"
 L.UI_CLEAR = "Ryd"
 L.UI_CLOSE = "Luk"
@@ -60,7 +57,6 @@ L.UI_SHARE_TARGET_LABEL = "Del KoS-mål"
 L.UI_SHARE_GUILD_LABEL = "Del KoS-guild"
 L.UI_SHARE_HONOR_LABEL = "Del Honor"
 L.UI_FLASH = "Blink"
-L.UI_GUILD = "Guild"
 L.UI_FACTION = "Fraktion"
 L.UI_INSTANCES = "Notificér i instances"
 L.UI_LAST_SEEN = "Sidst set"
@@ -82,10 +78,8 @@ L.UI_NEARBY_BACKGROUND = "Baggrund (i nærheden)"
 L.UI_NEARBY_NAME_FONT = "Skrifttype for navne i nærheden"
 L.UI_NEARBY_NAME_SIZE = "Skriftstørrelse for navne i nærheden"
 L.UI_NEARBY_MAX_ROWS = "Maks. rækker i nærheden"
-L.UI_OPTIONS = "Options"
 
 L.UI_OPTIONS_TITLE = "Indstillinger"
-L.UI_REMOVE = "Remove"
 L.UI_SOUND = "Lyd"
 L.UI_ALERT_VOLUME = "Advarselslydstyrke"
 L.UI_STEALTH = "Stealth-detektion"
@@ -96,13 +90,10 @@ L.UI_STEALTH_FADE = "Advarsel fade (sek)"
 L.UI_STEALTH_HOLD = "Advarsel varighed (sek)"
 L.UI_STEALTH_SOUND = "Afspil stealth-lyd"
 L.UI_TAB_ATTACKERS = "Angribere"
-L.UI_TAB_GUILDS = "Guilds"
 L.UI_TAB_PLAYERS = "Spillere"
 L.UI_TAB_STATS = "Statistik"
 L.UI_THROTTLE = "Begrænsning (s)"
 L.UI_TITLE = "Kill on Sight"
-L.UI_TYPE = "Type"
-L.UI_ZONE = "Zone"
 L.UI_REMOVE_KOS = "Fjern KoS"
 L.UI_CLEAR_NEARBY = "Ryd nærliste"
 L.UI_NEARBY_COUNT = "I nærheden: %d"
@@ -112,7 +103,6 @@ L.UI_BANNER_TIMING = "Banner-timing"
 L.UI_BANNER_HOLD_HELP = "Hvor længe advarslen forbliver fuldt synlig før den toner ud."
 L.UI_BANNER_FADE_HELP = "Hvor længe advarslen toner blødt ud."
 L.UI_LIST_PLAYERS = "Spillere: %s"
-L.UI_LIST_GUILDS = "Guilds: %s"
 
 
 L.MSG_LOADED = "Indlæst. Skriv /kos show"
@@ -144,21 +134,13 @@ L.UI_STATS_SORT_SEEN = "Set"
 L.UI_STATS_SORT_WINS = "Sejre"
 L.UI_STATS_SORT_LOSES = "Nederlag"
 
-L.TT_MINIMAP_TITLE = 'Kill on Sight'
 
-L.TT_MINIMAP_LEFTCLICK = 'Venstreklik: Åbn/Luk'
 
-L.TT_MINIMAP_RIGHTCLICK = 'Højreklik: Menu'
 
-L.TT_ON_KOS = 'På KoS-listen'
 
-L.TT_GUILD_KOS = 'Gilde-KoS'
 
-L.TT_LEVEL_FMT = 'Niveau %s'
 
-L.UI_STEALTH_CHAT = "Chat notification"
 
-L.UI_NEARBY_SOUND = "Nearby list sound"
 
 
 -- Added/updated for new 3.0.x UI & features
