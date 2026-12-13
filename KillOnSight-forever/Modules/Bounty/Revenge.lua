@@ -4,7 +4,10 @@ local B=_G.KillOnSight_Bounty
 local I=_G.KillOnSight_Identity
 local U=_G.KillOnSight_Util
 function B:RevengeCharacter()
-  return self:Key(self:Read(I.UnitPlayerName,I,"player"))
+  if self.revengeIdentity then return self.revengeIdentity end
+  local me=self:Key(self:Read(I.UnitPlayerName,I,"player"))
+  if me and self==B then self.revengeIdentity=me end
+  return me
 end
 function B:RevengePrefs(create)
   if self~=B then
@@ -102,7 +105,8 @@ end
 function B:PendingRevenge(name,guid,records,prefs)
   prefs=prefs or self:RevengePrefs() or {}
   if prefs.enabled==false then return false end
-  records=records or self:RevengeStore(); local r=records and records[self:Key(name) or ""]
+  records=records or self:RevengeStore(); if not records or not next(records) then return false end
+  local r=records[self:Key(name) or ""]
   return r and not r.avenged and not r.skipped and (not guid or guid=="" or guid==r.guid) and self:Now()-r.at<=30*86400 or false
 end
 function B:RevengeNearby(entry)

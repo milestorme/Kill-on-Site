@@ -1292,7 +1292,8 @@ local function RowLabel(e, tNow, showLastNames)
 
   if e.kosType == "Bounty" then tag = tag .. " |cffb478ff["..T("Bounty").."]|r" end
   local revenge=_G.KillOnSight_Bounty
-  if revenge and (revenge:RevengePrefs() or {}).nearbyTag~=false and revenge:PendingRevenge(e.fullName or e.name,e.guid) then tag=tag.." |cffff5555["..T("Revenge").."]|r" end
+  local revengePrefs=revenge and (revenge:RevengePrefs() or {})
+  if revengePrefs and revengePrefs.nearbyTag~=false and revenge:PendingRevenge(e.fullName or e.name,e.guid,nil,revengePrefs) then tag=tag.." |cffff5555["..T("Revenge").."]|r" end
   if e.honored then tag = tag .. " |cff33dd66[" .. L.UI_HON_TAG .. "]|r" end
 
   -- Zone text intentionally suppressed

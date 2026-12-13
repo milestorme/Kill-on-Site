@@ -485,6 +485,7 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
     return
   end
   if cmd == "whatsnew" then return ShowWhatsNewOnce(true) end
+  if cmd == "perf" then local B=_G.KillOnSight_Bounty; if B then B:PerformanceCommand(rest) end; return end
   if cmd == "help" then return Help() end
   if cmd == "version" or cmd == "ver" then return ShowAddonVersion() end
   if cmd == "add" then return AddPlayer(rest) end
@@ -706,7 +707,7 @@ Core:SetScript("OnEvent", function(self, event, ...)
   end
 
   if event == "GUILD_ROSTER_UPDATE" then
-    local B=_G.KillOnSight_Bounty; if B then B:RefreshRoster(); if not B.helloAt then B:Hello() end; B:Pump() end
+    local B=_G.KillOnSight_Bounty; if B and B.started then B:ScheduleRosterRefresh() end
     AnnounceVersionToGuild()
     return
   end
@@ -723,7 +724,7 @@ Core:SetScript("OnEvent", function(self, event, ...)
 
   if event == "PLAYER_REGEN_ENABLED" then
     local N=GetNearby(); if N and N.FlushCombatChanges then N:FlushCombatChanges() end
-    local B=_G.KillOnSight_Bounty; if B then if not B:Ready() then B:RefreshRoster(); B:RequestRoster() end; if not B.helloAt then B:Hello() end; B:Pump(); B:ResumePortrait() end
+    local B=_G.KillOnSight_Bounty; if B then if B.rosterRefreshDeferred or not B:Ready() then B:RefreshRoster(); B:RequestRoster() end; if not B.helloAt then B:Hello() end; B:Pump(); B:ScheduleIncoming(); B:ResumePortrait() end
     AnnounceVersion()
     return
   end
@@ -737,7 +738,7 @@ Core:SetScript("OnEvent", function(self, event, ...)
     local B=_G.KillOnSight_Bounty; if B and B.started then B:RefreshRoster(); if not B:Ready() then B:RequestRoster() end; if not B.helloAt then B:Hello() end; B:Pump() end
     ApplyPvPInstanceDisableState(IsInPvPInstance())
     ApplyPvEInstanceDisableState(IsInPvEInstance())
-    if B then B:ResumePortrait() end
+    if B then B:Pump(); B:ScheduleIncoming(); B:ResumePortrait() end
     AnnounceVersion()
     if Core._bgDisabled then return end
     if Detector and not Core._instDisabled then Detector:ObserveUnit("target", nil, "world_enter") end

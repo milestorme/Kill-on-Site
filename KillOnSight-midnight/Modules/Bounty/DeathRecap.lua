@@ -41,7 +41,7 @@ function B:ReadDeathRecap()
   if ok then return result end
 end
 function B:RevengeStore()
-  local me=self:Key(self:Read(I.UnitPlayerName,I,"player")); if not me then return end
+  local me=self:RevengeCharacter(); if not me then return end
   KillOnSightDB.bountyRevenge=KillOnSightDB.bountyRevenge or {}
   local root=KillOnSightDB.bountyRevenge
   root[me]=root[me] or {}; return root[me]

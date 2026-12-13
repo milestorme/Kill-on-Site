@@ -1,15 +1,18 @@
 local T = _G.KillOnSight_BountyText or function(s) return s end
 local B=_G.KillOnSight_Bounty
 function B:DecisionRows()
-  local out={}; local deps={}; self.decisionDeps=deps; if not self:HasStore() then return out end
+  local out={}; local deps={}; self.decisionDeps=deps; self.legacyOfficerOwners={}; if not self:HasStore() then return out end
   for owner,records in pairs(self.store.records) do
     for id,r in pairs(records) do
       if r.kind=="D" then
         local c=self:Record(r.cowner,r.cid); local bo=r.bowner or owner; local b=self:Record(bo,r.bid)
         deps[r.cowner.."|"..r.cid]=true; deps[bo.."|"..r.bid]=true
         -- Legacy officer decisions did not persist authorization. Capture it only from a valid roster.
-        if owner~=bo and r.officerAuthorized==nil and self:Ready() and self:IsOfficer(owner) then r.officerAuthorized=true end
-        if (owner==bo or r.officerAuthorized==true) and r.cowner~=owner and r.cowner~=bo and c and c.kind=="C" and b and b.kind=="B" and c.bowner==bo and c.bid==r.bid and c.brev==r.brev and r.brev==1 and r.points==b.points and self:Key(c.target)==self:Key(b.target) then
+        if owner~=bo and r.officerAuthorized==nil then
+          if self:Ready() and self:IsOfficer(owner) then r.officerAuthorized=true
+          else self.legacyOfficerOwners[owner]=true end
+        end
+        if (owner==bo or r.officerAuthorized==true) and r.cowner~=owner and r.cowner~=bo and c and c.kind=="C" and b and b.kind=="B" and c.bowner==bo and c.bid==r.bid and c.brev==r.brev and r.brev==1 and r.points==b.points and self:RecordTargetKey(c)==self:RecordTargetKey(b) then
           local at,seq=id:match("^(%d+)%.(%d+)$")
           out[#out+1]={owner=owner,bowner=bo,id=id,record=r,claim=c,bounty=b,at=tonumber(at),seq=tonumber(seq)}
         end

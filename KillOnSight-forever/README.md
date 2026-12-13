@@ -1,12 +1,19 @@
 # KillOnSight (KoS) — WoW Forever
 
-**Version 4.1.3 | WoW Forever 1.60.1 (Interface 16001)**
+**Version 4.1.4 | WoW Forever 1.60.1 (Interface 16001)**
 
 ### Author: Milestorme
 
 ### Contributor: Minstrel
 
 Kill on Sight is a PvP awareness addon for WoW Forever. It records hostile players you encounter, highlights players and guilds you choose to track, and provides a nearby list and configurable alerts.
+
+## New in 4.1.4 — Performance and synchronisation optimisation
+
+- Bounded incoming guild sync processing, batched historical rebuilds and debounced guild roster refreshes to reduce CPU spikes.
+- Bulk incoming work pauses during combat and restricted instances; cached replay, duplicate handling, UI updates and Revenge lookups are more efficient.
+- Optional performance diagnostics: `/kos perf on` to enable, `/kos perf` to view, `/kos perf reset` to clear and `/kos perf off` to disable. Disabled by default.
+- Existing bounty history, SavedVariables, guild communication protocol and features are retained. See `Tools/PERFORMANCE-TEST.md` for validation and known limits.
 
 ## New in 4.1.3 — KoS bounty placement and localisation
 
@@ -134,9 +141,9 @@ Commands: `/kos bounty`, `/kos bounty sync`, `/kos bounty status`, `/kos bounty 
 ## Compatibility and validation
 
 - This release is for WoW Forever 1.60.1. Other WoW editions require their corresponding KillOnSight builds.
-- Existing SavedVariables and Bounty records are retained. Bounty uses protocol `KOSBounty3`; guildmates should update to 4.1.3. Earlier development builds using the same protocol are wire-compatible. No standalone Hitlist import or officer archival of other contributors' offers is provided.
+- Existing SavedVariables and Bounty records are retained. Bounty uses protocol `KOSBounty3`; guildmates should update to 4.1.4. Earlier development builds using the same protocol are wire-compatible. No standalone Hitlist import or officer archival of other contributors' offers is provided.
 - Bounty and Revenge display strings support all 16 included locales. User notes and internal guild fields are not translated. Legacy English-first fallback assignments have also been corrected.
 - The final regression candidate passed 131 isolated guild assertions in every supported locale (2,096 runs), Lua syntax checks and mocked UI, notification and combat safety regressions. These are not live Forever multiplayer or taint-engine tests. Native-language fitting and real guild recovery still need live verification.
 - See `LOCALISATION-AUDIT.md`, `PERFORMANCE-AUDIT.md`, `COMBAT-SAFETY-AUDIT.md` and `FINAL-REGRESSION-AUDIT.md` for the development audit records, synthetic benchmarks and validation scope.
 
-See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.3 release notes and previous releases.
+See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.4 release notes and previous releases.

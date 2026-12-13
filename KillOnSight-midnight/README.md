@@ -1,12 +1,19 @@
 # KillOnSight (KoS) — Retail Midnight
 
-**Version 4.1.3 | Retail Midnight (Interface 120107) — release**
+**Version 4.1.4 | Retail Midnight (Interface 120107) — release**
 
 ### Author: Milestorme
 
 ### Contributor: Minstrel
 
 Kill on Sight is a PvP awareness addon for Retail Midnight. It records hostile players you encounter, highlights players and guilds you choose to track, and provides a nearby list and configurable alerts.
+
+## New in 4.1.4 — Performance and synchronisation optimisation
+
+- Bounded incoming guild sync processing, batched historical rebuilds and debounced guild roster refreshes to reduce CPU spikes.
+- Bulk incoming work pauses during combat and restricted instances; cached replay, duplicate handling, UI updates and Revenge lookups are more efficient.
+- Optional performance diagnostics: `/kos perf on` to enable, `/kos perf` to view, `/kos perf reset` to clear and `/kos perf off` to disable. Disabled by default.
+- Existing bounty history, SavedVariables, guild communication protocol and features are retained. See `Tools/PERFORMANCE-TEST.md` for validation and known limits.
 
 ## New in 4.1.3 — KoS bounty placement and localisation
 
@@ -139,4 +146,4 @@ Commands: `/kos bounty`, `/kos bounty sync`, `/kos bounty status`, `/kos bounty 
 - The inherited development regression suite passed 131 isolated guild assertions in every supported locale (2,096 runs), Lua syntax checks and mocked UI, notification and combat safety regressions. These were source-build tests, not live Midnight multiplayer or taint-engine tests. Native-language fitting and real guild recovery still need live verification.
 - See `LOCALISATION-AUDIT.md`, `PERFORMANCE-AUDIT.md`, `COMBAT-SAFETY-AUDIT.md` and `FINAL-REGRESSION-AUDIT.md` for the development audit records, synthetic benchmarks and validation scope.
 
-See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.3 release notes and previous releases.
+See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.4 release notes and previous releases.

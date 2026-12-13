@@ -1,6 +1,12 @@
 local B=_G.KillOnSight_Bounty
 local U=_G.KillOnSight_Util
 B.queue={}; B.queued={}; B.peerHello={}; B.rx={}; B.relayParts={}; B.relaySeen={}
+local encoded=setmetatable({}, {__mode="k"})
+local function storedWire(self,r)
+  local wire=encoded[r]
+  if not wire then wire=self:Encode(r); encoded[r]=wire end
+  return wire
+end
 -- Replay records in small batches so a large guild cache cannot overflow the send queue.
 function B:Enqueue(wire,id)
   if not self:Ready() or not self.registered or #wire>250 then return end
@@ -15,7 +21,7 @@ function B:RelayFrames(owner,r)
   local member=self.roster[owner]; if not member then return end
   local guid=member.guid or "-"
   if type(guid)~="string" or #guid>48 or guid:find("[%c|]") then return end
-  local body=self:Encode(r); if #body>250 then return end
+  local body=storedWire(self,r); if #body>250 then return end
   local base="R|"..owner.."|"..r.id.."|"..r.rev.."|"..guid.."|"
   local size=250-#base-4 -- one-digit part and total, each followed by a separator
   if size<40 then return end
@@ -24,39 +30,57 @@ function B:RelayFrames(owner,r)
   for i=1,n do frames[i]=base..i.."|"..n.."|"..body:sub((i-1)*size+1,i*size) end
   return frames
 end
+-- Scan lazily: at most 24 candidates in a callback, even when every record is suppressed.
+-- Record tables are append-only within a scope. A scope change cancels both cursors.
 function B:FillRelay()
   local job=self.relayJob; if not job or self.fillingRelay then return end
   self.fillingRelay=true
-  while #self.queue<16 and job.next<=#job.items do
-    local item=job.items[job.next]; job.next=job.next+1
-    local member=self.roster[item.owner]; local r=self:Record(item.owner,item.id)
-    if member and member.online==false and r then
-      local frames=self:RelayFrames(item.owner,r)
-      local seen=frames and self.relaySeen[frames[1]]
-      if frames and (not seen or self:Now()-seen>=30) then for _,wire in ipairs(frames) do self:Enqueue(wire) end end
+  local examined=0
+  while #self.queue<16 and examined<24 do
+    if not job.records then
+      local owner,records=next(self.store.records,job.owner)
+      job.owner=owner; job.id=nil; examined=examined+1
+      if not owner then self.relayJob=nil; break end
+      if owner~=self.me and self.roster[owner] and self.roster[owner].online==false then job.records=records end
+    else
+      local id,r=next(job.records,job.id); job.id=id; examined=examined+1
+      if not id then job.records=nil
+      elseif self.roster[job.owner] and self.roster[job.owner].online==false then
+        local frames=self:RelayFrames(job.owner,r)
+        local seen=frames and self.relaySeen[frames[1]]
+        if frames and (not seen or self:Now()-seen>=30) then for _,wire in ipairs(frames) do self:Enqueue(wire) end end
+      end
     end
   end
-  if job.next>#job.items then self.relayJob=nil end
   self.fillingRelay=nil
 end
 function B:PublishCached()
   if not self:Ready() or self.relayJob then return end
-  local items={}
-  for owner,records in pairs(self.store.records) do
-    if owner~=self.me and self.roster[owner] and self.roster[owner].online==false then
-      for id in pairs(records) do items[#items+1]={owner=owner,id=id} end
-    end
+  self.relayJob={}; self:Pump()
+end
+function B:FillMine()
+  local job=self.mineJob; if not job then return end
+  local records=self.store.records[self.me] or {}
+  self.fillingRelay=true
+  local examined=0
+  while #self.queue<16 and examined<16 do
+    local id,r=next(records,job.id); job.id=id; examined=examined+1
+    if not id then self.mineJob=job.again and {} or nil; break end
+    -- Never overwrite a newer queued local update with history.
+    if not self.queued[id] then self:Enqueue(storedWire(self,r),id) end
   end
-  -- Withdrawals first, then offers, claims and decisions. Missing dependencies are harmless.
-  table.sort(items,function(a,b)
-    local ar,br=self:Record(a.owner,a.id),self:Record(b.owner,b.id)
-    local function priority(r) return r.kind=="B" and (r.active and 2 or 1) or r.kind=="C" and 3 or 4 end
-    local ap,bp=priority(ar),priority(br)
-    if ap~=bp then return ap<bp end
-    if a.owner~=b.owner then return a.owner<b.owner end
-    return a.id<b.id
+  self.fillingRelay=nil
+end
+function B:ScheduleReply()
+  if self.replyPending then return end
+  local token={}; self.replyPending=token
+  local delay=math.max(2,15-(self:Now()-(self.lastReply or 0)))
+  C_Timer.After(delay,function()
+    if self.replyPending~=token then return end
+    self.replyPending=nil
+    if not self:Ready() then return end
+    self.lastReply=self:Now(); self:PublishMine(); self:ScheduleRelay()
   end)
-  self.relayJob={items=items,next=1}; self:Pump()
 end
 function B:ScheduleRelay()
   if self.relayJob then self.relayAgain=true; return end
@@ -71,8 +95,13 @@ function B:ScheduleRelay()
 end
 function B:Pump()
   if self.pumpPending or self:Blocked() or not self:Ready() then return end
-  self:FillRelay()
+  self:FillMine(); self:FillRelay()
   if #self.queue==0 then
+    if self.mineJob or self.relayJob then
+      self.pumpPending=true
+      C_Timer.After(0.1,function() self.pumpPending=nil; self:Pump() end)
+      return
+    end
     if self.relayAgain then self.relayAgain=nil; self:ScheduleRelay() end
     return
   end
@@ -105,7 +134,8 @@ function B:Pump()
 end
 function B:PublishMine()
   if not self:Ready() then return end
-  for id,r in pairs(self.store.records[self.me] or {}) do self:Enqueue(self:Encode(r),id) end
+  if self.mineJob then self.mineJob.again=true; return end
+  self.mineJob={}; self:Pump()
 end
 function B:Hello(force)
   local T=_G.KillOnSight_BountyText or function(s) return s end
@@ -122,11 +152,20 @@ function B:ReceiveRelay(wire,sender,now)
   part,total=tonumber(part),tonumber(total)
   if part<1 or total<1 or part>total or #body==0 then return end
   self.relayParts=self.relayParts or {}; self.relaySeen=self.relaySeen or {}
+  local known=self.relaySeen[wire]
+  if known and now-known<30 then
+    if self.syncSession then self:SyncObserved(sender) end
+    return
+  end
   local key=sender.."|"..author.."|"..id.."|"..rev.."|"..guid
-  local count=0
-  for k,v in pairs(self.relayParts) do if now-v.at>45 then self.relayParts[k]=nil else count=count+1 end end
+  if not self.partsSweepAt or now-self.partsSweepAt>=5 then
+    self.partsSweepAt=now
+    for k,v in pairs(self.relayParts) do if now-v.at>45 then self.relayParts[k]=nil end end
+  end
   local entry=self.relayParts[key]
+  if entry and now-entry.at>45 then self.relayParts[key]=nil; entry=nil end
   if not entry then
+    local count=0; for _ in pairs(self.relayParts) do count=count+1 end
     if count>=128 then return end
     entry={at=now,total=total,parts={},frames={},bytes=0,n=0}; self.relayParts[key]=entry
   end
@@ -140,8 +179,9 @@ function B:ReceiveRelay(wire,sender,now)
   local r=self:Decode(table.concat(entry.parts))
   if not r or r.id~=id or r.rev~=tonumber(rev) then return end
   local prior=self:Record(author,id); local ok=self:Accept(author,r,true); local old=self:Record(author,id)
-  if ok or (old and self:Encode(old)==self:Encode(r)) then self:SyncObserved(sender,r,prior,ok,true) end
-  if ok or (old and self:Encode(old)==self:Encode(r)) then
+  local equivalent=ok or (old and storedWire(self,old)==self:Encode(r))
+  if equivalent then
+    self:SyncObserved(sender,r,prior,ok,true)
     -- Only suppress equivalent frames after a complete valid record arrived.
     if not self.relaySweepAt or now-self.relaySweepAt>=30 then
       self.relaySweepAt=now
@@ -152,19 +192,88 @@ function B:ReceiveRelay(wire,sender,now)
 end
 function B:Receive(prefix,wire,channel,sender)
   if (issecretvalue and (issecretvalue(prefix) or issecretvalue(wire) or issecretvalue(channel) or issecretvalue(sender))) then return end
-  if prefix~=self.prefix or channel~="GUILD" or not self:Ready() or type(wire)~="string" or #wire>250 or wire:find("%c") then return end
-  local owner=self:Key(sender); if not owner or owner==self.me or not self.roster[owner] then return end
+  if prefix~=self.prefix or channel~="GUILD" or not self:HasStore() or type(wire)~="string" or #wire>250 or wire:find("%c") then return end
+  local owner=self:Key(sender); if not owner or owner==self.me then return end
+  if not self.roster[owner] and not (self==B and (self.rosterRefreshPending or self.rosterRefreshDeferred or not self.rosterReady)) then return end
   local now=self:Now(); local rate=self.rx[owner]
+  if not self.roster[owner] and not rate then
+    local n=0; for _ in pairs(self.rx) do n=n+1 end; if n>=2000 then return end
+  end
   if not rate or now-rate.at>=10 then rate={at=now,n=0}; self.rx[owner]=rate end
   rate.n=rate.n+1; if rate.n>30 then return end
+  if self~=B then self:ProcessIncoming(wire,owner,now); return end
+  local q=self.incoming
+  if not q then q={first=1,last=0,keys={}}; self.incoming=q end
+  local key=owner.."|"..wire
+  if q.keys[key] then return end
+  if q.last-q.first+1>=8192 then self.incomingOverflow=true; return end
+  q.last=q.last+1; q[q.last]={wire=wire,owner=owner,at=now,key=key}; q.keys[key]=true
+  self:ScheduleIncoming()
+end
+function B:ScheduleIncoming(delay)
+  if self.incomingPending or self:Blocked() or not self:Ready() or self.rosterRefreshPending or self.rosterRefreshDeferred then return end
+  if not self.incoming and not self.incomingOverflow then return end
+  local token={}; self.incomingPending=token
+  C_Timer.After(delay or 0.2,function()
+    if self.incomingPending~=token then return end
+    self.incomingPending=nil
+    if self:Blocked() or not self:Ready() or self.rosterRefreshPending or self.rosterRefreshDeferred then return end
+    self:DrainIncoming()
+  end)
+end
+function B:DrainIncoming()
+  local q=self.incoming
+  if self:Blocked() or not self:Ready() then return end
+  if q then
+    self.processingIncoming=true
+    local start=type(debugprofilestop)=="function" and debugprofilestop()
+    local count=0
+    while q.first<=q.last and count<16 do
+      local item=q[q.first]; q[q.first]=nil; q.first=q.first+1; q.keys[item.key]=nil
+      count=count+1
+      -- Only historical data can safely share a derived-state rebuild. Flush
+      -- before current decisions/withdrawals so live notifications remain consistent.
+      local at=tonumber(item.wire:match("^[BCD]|(%d+)%."))
+      local historical=item.wire:sub(1,2)=="R|" or (at and (at<(self.sessionStarted or item.at) or item.at-at>120) and not item.wire:match("^B|[^|]+|2|"))
+      if not historical then self:FlushIncomingChanges() end
+      self.bulkIncoming=historical and true or nil
+      if self.roster[item.owner] then self:ProcessIncoming(item.wire,item.owner,item.at) end
+      if start and debugprofilestop()-start>=0.8 then break end
+    end
+    self.bulkIncoming=nil; self:FlushIncomingChanges(); self.processingIncoming=nil
+    if q.first>q.last then self.incoming=nil end
+  end
+  if self.incoming then self:ScheduleIncoming(0.05)
+  elseif self.incomingOverflow then
+    -- The queue is bounded; request a recovery replay instead of silently losing records.
+    local wait=math.max(0,20-(self:Now()-(self.helloAt or 0)))
+    if wait>0 then self:ScheduleIncoming(wait+0.1)
+    else self.incomingOverflow=nil; self:Hello() end
+  end
+end
+function B:ProcessIncoming(wire,owner,now)
   if wire=="H" then
     self:Enqueue("A|"..owner)
-    if not self.peerHello[owner] or now-self.peerHello[owner]>=30 then self.peerHello[owner]=now; self:PublishMine(); self:ScheduleRelay() end
+    if not self.peerHello[owner] or now-self.peerHello[owner]>=30 then
+      self.peerHello[owner]=now; self:ScheduleReply()
+    end
     return
   end
   if wire=="A|"..self.me then if self.syncSession then self:SyncObserved(owner) end; return end
   if wire:sub(1,2)=="R|" then self:ReceiveRelay(wire,owner,now); return end
-  local r=self:Decode(wire); if r then local old=self:Record(owner,r.id); local ok=self:Accept(owner,r); if ok or (old and self:Encode(old)==self:Encode(r)) then self:SyncObserved(owner,r,old,ok,false) end end
+  -- Skip parsing/normalizing exact immutable duplicates. Cached records must
+  -- still go through Accept so the real author can correct or confirm them.
+  local _,id,rev=wire:match("^([BCD])|([^|]+)|(%d+)|")
+  local old=id and self:Record(owner,id)
+  if old and not old.cached and old.rev>=tonumber(rev) then
+    if old.rev==tonumber(rev) and storedWire(self,old)==wire then self:SyncObserved(owner,nil,old,false,false) end
+    return
+  end
+  local r=self:Decode(wire)
+  if r then
+    old=self:Record(owner,r.id); local ok=self:Accept(owner,r)
+    if ok or (old and storedWire(self,old)==self:Encode(r)) then self:SyncObserved(owner,r,old,ok,false) end
+  end
 end
 
 -- UI-only feedback. Acknowledgements are optional; older clients ignore them.
@@ -180,7 +289,12 @@ function B:SyncDisplay()
   return (self.syncMessage or T("No synchronization activity")).."   —   "..T("Peers: %d / Queued: %d / Activity: %s"):format(peers,#self.queue,at)
 end
 function B:RefreshSyncDisplay()
-  if self==B and self.panel and self.panel:IsVisible() and self.panel.syncStatus then self.panel.syncStatus:SetText(self:SyncDisplay()) end
+  if self~=B or not self.panel or not self.panel:IsVisible() or not self.panel.syncStatus or self.syncDisplayPending then return end
+  self.syncDisplayPending=true
+  C_Timer.After(0.5,function()
+    self.syncDisplayPending=nil
+    if self.panel and self.panel:IsVisible() and self.panel.syncStatus then self.panel.syncStatus:SetText(self:SyncDisplay()) end
+  end)
 end
 function B:SyncFeedback(message,manual)
   if self~=B then return end
@@ -248,9 +362,46 @@ function B:SyncObserved(sender,r,old,accepted,relay)
   self:RefreshSyncDisplay()
 end
 function B:ManualSync()
-  self:RequestRoster(); self:RefreshRoster()
+  if not self:Blocked() then self:RequestRoster(); self:RefreshRoster() end
   local ok,why=self:Hello(true)
   if not ok then self:SyncFeedback(why,true) end
   return ok
 end
 
+
+-- Optional CPU diagnostics; no profiling wrappers installed during normal play.
+function B:PerformanceCommand(command)
+  local methods={"Receive","DrainIncoming","ProcessIncoming","ReceiveRelay","RefreshRoster","BuildDecisions","RebuildIndex","FillMine","FillRelay","SyncObserved"}
+  if command=="on" then
+    if type(debugprofilestop)~="function" then self:Print("CPU profiling API unavailable."); return end
+    if not self.perfOriginal then
+      self.perfOriginal={}; self.perfStats={}
+      for _,name in ipairs(methods) do
+        local original=self[name]; local label=name
+        self.perfOriginal[name]=original
+        self[name]=function(obj,...)
+          local started=debugprofilestop()
+          local function finish(...)
+            local elapsed=debugprofilestop()-started
+            local stats=obj.perfStats[label] or {n=0,total=0,peak=0}; obj.perfStats[label]=stats
+            stats.n=stats.n+1; stats.total=stats.total+elapsed; stats.peak=math.max(stats.peak,elapsed)
+            return ...
+          end
+          return finish(original(obj,...))
+        end
+      end
+    end
+    self:Print("Bounty CPU profiling enabled. Use /kos perf to report; /kos perf off to stop."); return
+  elseif command=="off" then
+    for name,original in pairs(self.perfOriginal or {}) do self[name]=original end
+    self.perfOriginal=nil; self:Print("Bounty CPU profiling disabled."); return
+  elseif command=="reset" then
+    self.perfStats={}; self:Print("Bounty CPU counters reset."); return
+  end
+  local q=self.incoming; local pending=q and q.last-q.first+1 or 0
+  self:Print(("Bounty CPU profiling: %s; incoming: %d; outgoing: %d; records: %d"):format(self.perfOriginal and "on" or "off",pending,#self.queue,self:HasStore() and self:RecordCounts().total or 0))
+  for _,name in ipairs(methods) do
+    local stats=self.perfStats and self.perfStats[name]
+    if stats then self:Print(("%s: %d calls, %.2f ms total, %.3f ms avg, %.3f ms peak"):format(name,stats.n,stats.total,stats.total/stats.n,stats.peak)) end
+  end
+end

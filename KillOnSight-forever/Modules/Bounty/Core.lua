@@ -19,6 +19,14 @@ function B:Name(s)
   if s and s:match("^%S+ %S+$") then return s end
 end
 function B:Key(s) local n = self:Name(s); return n and n:lower() end
+local recordKeys=setmetatable({}, {__mode="k"})
+function B:RecordTargetKey(r)
+  local cached=recordKeys[r]
+  if cached and cached.target==r.target then return cached.key end
+  local key=self:Key(r.target)
+  if key then recordKeys[r]={target=r.target,key=key} end
+  return key
+end
 function B:Now() return self:Read(GetServerTime) or time() end
 function B:Print(s) if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffb478ff"..T("Bounty")..":|r "..s) end end
 function B:Blocked() return U:IsDisabledInstance() or U:IsCombatBlocked() end
@@ -29,7 +37,7 @@ function B:Get(name) if not next(self.index) then return end; return self.index[
 -- Bounty names are already canonical Forever First Last after Name().
 -- Keep the shared identity validator but avoid a second normalization and API probe.
 function B:UpdateOffer(owner,r)
-  local key=self:Key(r.target)
+  local key=self:RecordTargetKey(r)
   if not key then return false end
   local t=self.index[key]
   local before=t~=nil
@@ -49,7 +57,7 @@ function B:RebuildIndex()
   for owner,records in pairs(self.store.records) do
     for id,r in pairs(records) do
       if r.kind=="B" and r.active and not self:IsCompleted(owner,id,r) then
-        local key=self:Key(r.target)
+        local key=self:RecordTargetKey(r)
         if key then
           local t=self.index[key] or {name=r.target,count=0,points=0,offers={}}
           self.index[key]=t; t.count=t.count+1; t.points=t.points+r.points
@@ -61,6 +69,12 @@ function B:RebuildIndex()
 end
 function B:Changed(owner,r,old)
   self.revision=self.revision+1
+  if self.bulkIncoming and owner then
+    if self.bulkDirty or not self.decisions or not self.decisionDeps or r.kind=="D" or
+       (old and (old.kind~=r.kind or old.target~=r.target)) or self.decisionDeps[owner.."|"..r.id] then
+      self.bulkDirty=true; return
+    end
+  end
   local refreshTargets=false
   -- A correction can change a cached target or even the record kind. Rebuild
   -- in those exceptional cases, and when a decision dependency changes.
@@ -78,12 +92,42 @@ function B:Changed(owner,r,old)
     refreshTargets=self:UpdateOffer(owner,r)
   end
   if not owner then self.recordCounts=nil end
+  self:ScheduleChangedUI(refreshTargets)
+end
+function B:FlushIncomingChanges()
+  if not self.bulkDirty then return end
+  self.bulkDirty=nil
+  local previous=self.index
+  self:BuildDecisions(); self:RebuildIndex()
+  local targets=false
+  for key in pairs(previous) do if not self.index[key] then targets=true; break end end
+  if not targets then for key in pairs(self.index) do if not previous[key] then targets=true; break end end end
+  self:ScheduleChangedUI(targets)
+end
+function B:ScheduleRosterRefresh()
+  if self.rosterRefreshPending then return end
+  if self:Blocked() then self.rosterRefreshDeferred=true; return end
+  local token={}; self.rosterRefreshPending=token
+  C_Timer.After(1,function()
+    if self.rosterRefreshPending~=token then return end
+    self.rosterRefreshPending=nil
+    if self:Blocked() then self.rosterRefreshDeferred=true; return end
+    self:RefreshRoster()
+    if not self.helloAt then self:Hello() end
+    self:Pump(); self:ScheduleIncoming()
+  end)
+end
+function B:ScheduleChangedUI(refreshTargets)
   if refreshTargets then self.refreshTargets=true end
   -- Coalesce UI/Nearby refreshes; no permanent ticker.
+  if not self.processingIncoming then self.refreshFromSync=nil
+  elseif not self.refreshPending then self.refreshFromSync=true end
   if self.refreshPending then return end
   self.refreshPending = true
-  if C_Timer and C_Timer.After then C_Timer.After(0.15,function()
+  if C_Timer and C_Timer.After then C_Timer.After(self.processingIncoming and 0.65 or 0.15,function()
     self.refreshPending=nil
+    if self.refreshFromSync and self:Blocked() then self.refreshUIDeferred=true; return end
+    self.refreshFromSync=nil; self.refreshUIDeferred=nil
     local targets=self.refreshTargets; self.refreshTargets=nil
     if targets then
     local N=_G.KillOnSight_Nearby
@@ -121,12 +165,13 @@ function B:RecoverLegacyRecords()
   s.archived=nil; s.departed=nil
 end
 function B:RefreshRoster()
+  self.rosterRefreshPending=nil; self.rosterRefreshDeferred=nil
   local guild = self:Read(GetGuildInfo,"player")
   local faction = self:Read(UnitFactionGroup,"player")
   local me = self:Key(self:Read(I.UnitPlayerName,I,"player"))
   -- A hidden identity or temporarily unreadable guild must never mean departure.
   if not me or (type(guild)=="string" and type(faction)~="string") or (type(guild)~="string" and self:Read(IsInGuild)~=false) then
-    if self.rosterReady then self.rosterReady=false; self:Changed() end
+    if self.rosterReady then self.rosterReady=false; self:ScheduleChangedUI(false) end
     return false
   end
   local scope = type(guild)=="string" and guild~="" and faction..":"..guild or nil
@@ -135,7 +180,8 @@ function B:RefreshRoster()
     -- A former guild's records stay in its own SavedVariables scope.
     self.scope,self.me=scope,me; self.rosterReady=false; self.roster={}; self.store=nil
     self.syncSession=nil; self.syncScope=nil; self.syncPeers=nil; self.syncActivity=nil; self.syncMessage=nil; self.noticeWithdrawals=nil
-    self.queue={}; self.queued={}; self.helloAt=nil; self.peerHello={}; self.rx={}; self.relayJob=nil; self.relayParts={}; self.relaySeen={}; self.relaySweepAt=nil; self.relayDelay=nil; self.relayAgain=nil
+    self.queue={}; self.queued={}; self.helloAt=nil; self.peerHello={}; self.rx={}; self.relayJob=nil; self.relayParts={}; self.relaySeen={}; self.relaySweepAt=nil; self.partsSweepAt=nil; self.relayDelay=nil; self.relayAgain=nil
+    self.incoming=nil; self.incomingPending=nil; self.incomingOverflow=nil; self.mineJob=nil; self.replyPending=nil; self.lastReply=nil; self.bulkDirty=nil
     if scope then
       KillOnSightDB.bounty = KillOnSightDB.bounty or {guilds={}}
       local root=KillOnSightDB.bounty
@@ -148,12 +194,14 @@ function B:RefreshRoster()
   if not scope or not me then return false end
   local total=self:Read(GetNumGuildMembers)
   if type(total)~="number" or total<1 or total>2000 then
-    if self.rosterReady then self.rosterReady=false; self:Changed() end
+    if self.rosterReady then self.rosterReady=false; self:ScheduleChangedUI(false) end
     return false
   end
   local roster,guids={},{}; local count=0
   for n=1,total do
-    local name,_,rank,_,_,_,_,_,online,_,_,_,_,_,_,_,guid=self:Read(GetGuildRosterInfo,n)
+    local ok,name,_,rank,_,_,_,_,_,online,_,_,_,_,_,_,_,guid=pcall(GetGuildRosterInfo,n)
+    if ok then name,rank,online,guid=public(name),public(rank),public(online),public(guid)
+    else name,rank,online,guid=nil,nil,nil,nil end
     local normalized=self:Name(name); local key=normalized and normalized:lower()
     local safeGUID=U:SafePublicGUID(guid)
     if key and not roster[key] and (not safeGUID or not guids[safeGUID]) and type(rank)=="number" and type(online)=="boolean" then
@@ -164,7 +212,7 @@ function B:RefreshRoster()
   -- Reject incomplete snapshots and a roster row inconsistent with UnitGUID(player).
   local selfGUID=U:SafePublicGUID(self:Read(UnitGUID,"player"))
   if count~=total or not roster[me] or (selfGUID and roster[me].guid and selfGUID~=roster[me].guid) then
-    if self.rosterReady then self.rosterReady=false; self:Changed() end
+    if self.rosterReady then self.rosterReady=false; self:ScheduleChangedUI(false) end
     return false
   end
   if selfGUID then roster[me].guid=selfGUID end
@@ -175,10 +223,21 @@ function B:RefreshRoster()
   for k,v in pairs(roster) do local old=self.roster[k]; if not old or old.rank~=v.rank or old.guid~=v.guid or old.online~=v.online then changed=true end end
   for k in pairs(self.roster) do if not roster[k] then changed=true end end
   self.roster,self.rosterReady=roster,true
-  if changed then self:Changed() end
+  if changed then
+    for key in pairs(self.rx or {}) do if not roster[key] then self.rx[key]=nil end end
+    for key in pairs(self.peerHello or {}) do if not roster[key] then self.peerHello[key]=nil end end
+    -- Only legacy, not-yet-authorized officer decisions depend on the current roster.
+    local needsAuthorization=false
+    for owner in pairs(self.legacyOfficerOwners or {}) do
+      if self:IsOfficer(owner) then needsAuthorization=true; break end
+    end
+    if needsAuthorization then self:Changed() else self:ScheduleChangedUI(false) end
+  end
+  self:ScheduleIncoming(0.05)
   return true
 end
 function B:ResumePortrait()
+  if self.refreshUIDeferred and not self:Blocked() then self:ScheduleChangedUI(false) end
   if self.portraitPending and not self:Blocked() then
     self.portraitPending=nil
     if _G.KillOnSight_RefreshBountyPortrait then _G.KillOnSight_RefreshBountyPortrait() end

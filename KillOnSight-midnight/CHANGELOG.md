@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.1.4 - Performance and Synchronisation Optimisation (Retail Midnight)
+
+### Improved
+- Reduced guild bounty sync CPU spikes by processing incoming messages in bounded, deduplicated batches and deferring bulk work during combat and restricted instances.
+- Batched historical decision and bounty index rebuilds, preserving live updates, claims and withdrawals.
+- Debounced guild roster events and avoided unnecessary historical rebuilds when ordinary roster status changes.
+- Bounded cached record replay preparation, coalesced concurrent sync requests and reduced duplicate decoding and encoding.
+- Throttled sync-driven UI refreshes and cached target keys and local Revenge identity to reduce repeated work.
+
+### Added
+- Optional performance diagnostics: `/kos perf on`, `/kos perf`, `/kos perf reset` and `/kos perf off`. Profiling is disabled by default.
+
+### Compatibility
+- Preserved existing SavedVariables, bounty and leaderboard history, guild communication protocol and all existing features. No new permanent polling or record pruning.
+
 ## 4.1.3 - KoS Bounty Placement and Localisation (Retail Midnight)
 
 ### Added
