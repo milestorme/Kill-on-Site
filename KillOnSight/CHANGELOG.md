@@ -1,5 +1,30 @@
 # KillOnSight – Changelog
 
+## 4.0.0 - Classic detection rebuild, Bounties and Revenge
+
+### Detection and performance
+- Combat log events, nameplates, targets and mouseovers now share one record per player GUID. This reduces duplicate Stats writes, Nearby updates and stealth alerts.
+- Routine updates run in batches of up to 12 players. Periodic scans check eight nameplates at a time. Killing blows and urgent alerts are handled immediately.
+- Guild details update as players are observed. Nearby combines redraws, and Stats formats only visible rows.
+- Added replay scenarios for crowded fights, recycled nameplates and kills that arrive while updates are queued.
+
+### Kill tracking
+- Stats now credits a killing blow or lethal damage followed by a matching death. Assists stay in Attackers without receiving kill credit.
+- Duplicate death events count once. Deaths with no identifiable killer stay unassigned.
+- Improved handling of players with the same name on different realms. Back up SavedVariables before upgrading because some older KoS entries may move to realm-qualified keys.
+
+### Bounties and Revenge
+- Open `/kos bounty` to post guild bounties, review claims, manage reward tiers and optional escalation, or view the leaderboard. Classic guild sync uses `KOSBountyC1`.
+- Open `/kos revenge` to track personal rivals, even without a guild. Nearby and Stats show Bounty and Revenge tags. Bounty targets can also display a purple portrait border.
+
+### Alerts and lists
+- Use `/kos alerts` to choose targeting sounds, adjust volume and enable optional open-world /say callouts for Sap, Polymorph and Banish. Public callouts default to off.
+- Added detection for more stealth ranks, Honor exceptions for Guild KoS, guild notes and single-entry sharing that keeps notes private.
+- Added settings profiles, version notices and a login summary. Reopen it with `/kos whatsnew`.
+
+### Compatibility
+- Retained the Era, TBC, Wrath, Cataclysm and Mists of Pandaria manifests and added a combined fallback. See [CLASSIC-TEST.md](CLASSIC-TEST.md) for installation and rollback instructions.
+
 ## 3.3.0
 
 ### Added

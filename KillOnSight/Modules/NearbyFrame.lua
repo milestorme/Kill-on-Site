@@ -60,27 +60,11 @@ local function IsInGoblinTown()
 end
 
 
--- Project detection (Lua 5.1 compatible): use WOW_PROJECT_ID when available.
-local function IsClassicOrTBCProject()
-  if not WOW_PROJECT_ID then return false end
-  if WOW_PROJECT_CLASSIC and WOW_PROJECT_ID == WOW_PROJECT_CLASSIC then return true end
-  if WOW_PROJECT_BURNING_CRUSADE_CLASSIC and WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC then return true end
-  return false
-end
-
-local function StripRealmSuffix(name)
-  if not name or name == "" then return name end
-  -- Player names cannot contain '-' normally; this safely removes cross-realm suffixes.
-  return (tostring(name):gsub("%-.*$", ""))
-end
-
 local function NormalizeNameForCompare(name)
   if not name then return "" end
   name = tostring(name)
   name = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-  if IsClassicOrTBCProject() then
-    name = StripRealmSuffix(name)
-  end
+  name=KillOnSight_Identity:ClassicName(name)
   return name
 end
 
@@ -96,8 +80,7 @@ local Nearby = {
   rows = {},
   entries = {},   -- [lowerName] = {name,class,guild,level,zone,lastSeen,kosType}
   alerted = {},   -- [lowerName] = true if alerted this presence
-  -- KoS/Guild announcement gates: fires immediately on first sighting, then again only
-  -- every STRONG_ALERT_COOLDOWN seconds while the player remains in Nearby.
+  -- Keep the presence gates separate for sound and chat.
   strongAlerted = {},  -- [lowerName] = GetTime() sound/flash last played (nil = never this presence)
   announceAlerted = {},-- [lowerName] = GetTime() chat announce last sent (nil = never this presence)
   _pendingForget = {}, -- [lowerName] = pending C_Timer for a debounced nameplate-removal forget
@@ -474,7 +457,7 @@ function Nearby:StartTicker()
   if self.ticker then return end
   self.ticker = C_Timer.NewTicker(self.tickerInterval or 0.5, function()
     -- periodic refresh so TTL prune + autohide works even when no new events happen
-    if self.frame and (self.frame:IsShown() or (GetDB() and GetDB():GetProfile().showNearbyFrame ~= false)) then
+    if self.frame and next(self.entries) and not self.refreshScheduled then
       self:Refresh()
     end
   end)
@@ -528,13 +511,7 @@ local function NormalizeName(name)
              :gsub("|T.-|t", "")
              :gsub("^%s+", "")
              :gsub("%s+$", "")
-  -- Make names consistent with Spy: strip realm suffix and normalize capitalization input.
-  if _G.Ambiguate then
-    name = Ambiguate(name, "short")
-  else
-    name = name:gsub("%-.+$", "")
-  end
-  return name
+  return KillOnSight_Identity:ClassicName(name)
 end
 
 local function ClassColorHex(classFile)
@@ -963,7 +940,7 @@ function Nearby:AlertNewEnemy(e)
     -- This is intentionally separate from KoS alerts to avoid double-playing.
     -- NOTE: Nearby sound is intentionally independent from the main KoS/Guild sound toggle.
     if prof.nearbySound ~= false and not IsBattlegroundSoundMuted() then
-      PlaySoundFile("Interface/AddOns/KillOnSight/Sounds/detected-nearby.mp3", "Master")
+      KillOnSight_AlertAudio:Play("nearby")
     end
   end
 end
@@ -990,13 +967,13 @@ function Nearby:ConsumeKoSGuildAnnouncement(name, listType)
   local doStrong = false
 
   local lastChat = self.announceAlerted[key]
-  if not lastChat or (now - lastChat) >= STRONG_ALERT_COOLDOWN then
+  if not lastChat or (not self.entries[key] and now-lastChat>=STRONG_ALERT_COOLDOWN) then
     self.announceAlerted[key] = now
     doChat = true
   end
 
   local lastStrong = self.strongAlerted[key]
-  if not lastStrong or (now - lastStrong) >= STRONG_ALERT_COOLDOWN then
+  if not lastStrong or (not self.entries[key] and now-lastStrong>=STRONG_ALERT_COOLDOWN) then
     self.strongAlerted[key] = now
     doStrong = true
   end
@@ -1023,7 +1000,7 @@ local function SortedEntries(self)
       if DB then
         local playerKoS = DB.HasPlayer and DB:HasPlayer(e.name)
         local guildKoS  = (not playerKoS) and e.guild and e.guild ~= ""
-                          and DB.HasGuild and DB:HasGuild(e.guild)
+                          and DB.HasGuild and DB:HasGuild(e.guild) and not DB:LookupHonor(e.fullName or e.name)
         if playerKoS then
           e.kosType = L.KOS
         elseif guildKoS then
@@ -1084,6 +1061,7 @@ local function RowLabel(e, tNow)
     if isGuild then tag = " |cffffd000[Guild]|r" end
   end
 
+  tag=util:ClassicTags(tag,e.fullName or e.name,e.guid)
   -- Zone text intentionally suppressed
   local zone = ""
 
@@ -1244,6 +1222,10 @@ local function ShowMenuFor(self, e)
         self:ScheduleRefresh()
       end
     },
+    { text = L.UI_SHARE, notCheckable=true, func=function() KillOnSight_Share:Open("KOS",{e.fullName or e.name}) end },
+    { text = KillOnSight_BountyText("Place Bounty"), notCheckable=true, func=function() KillOnSight_Bounty:Open(e.fullName or e.name) end },
+    { text = L.UI_ADD_HONOR, notCheckable=true, func=function() DB:AddHonor(e.fullName or e.name,e.class); self:ScheduleRefresh() end },
+    { text = L.UI_ADD_GUILD, notCheckable=true, disabled=not e.guild, func=function() if e.guild then DB:AddGuild(e.guild,L.GUILD_KOS,nil,UnitName("player")); self:ScheduleRefresh() end end },
     { text = L.UI_CLEAR_NEARBY, notCheckable = true, func = function()
         wipe(self.entries)
         wipe(self.alerted)
@@ -1367,7 +1349,7 @@ local function UpdateScroll(self)
 
         if prof and prof.nearbyRowIcons ~= false and row.icon then
           if e.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[e.class] then
-            row.icon:SetTexture("Interface\GLUES\CHARACTERCREATE\UI-CHARACTERCREATE-CLASSES")
+            row.icon:SetTexture("Interface/GLUES/CHARACTERCREATE/UI-CHARACTERCREATE-CLASSES")
             local c = CLASS_ICON_TCOORDS[e.class]
             row.icon:SetTexCoord(c[1], c[2], c[3], c[4])
             row.icon:Show()
@@ -1954,7 +1936,10 @@ function Nearby:ClearAll(opts)
 end
 
 
-function Nearby:Seen(name, classFile, guild, kosType, level)
+function Nearby:RefreshBountyTags()
+  if self.frame and self.frame:IsShown() then self:ScheduleRefresh() end
+end
+function Nearby:Seen(name, classFile, guild, kosType, level,guid,hidden)
   if not name or name == "" then return end
   if not self.frame then self:Create() end
 
@@ -2013,17 +1998,15 @@ function Nearby:Seen(name, classFile, guild, kosType, level)
     end
   end
 
-  e.fullName = rawName or e.fullName
+  e.fullName = e.fullName or KillOnSight_Identity:Qualify(rawName) or rawName
+  e.guid=guid or e.guid
   e.class = NormalizeClass(classFile) or e.class
   e.guild = guild or e.guild
   -- Hidden is a *state* (stealth/prowl/shadowmeld detection). Do not store it as kosType,
   -- otherwise later list-type updates (KoS/Guild) can erase it and the UI can't show both.
-  if kosType == L.HIDDEN then
-    e.isHidden = true
-    kosType = nil
-  end
+  if hidden then e.isHidden=true end
   -- If we have a concrete unit level, this was a visible sighting (nameplate/target), so clear Hidden.
-  if level ~= nil then
+  if level ~= nil and not hidden then
     e.isHidden = nil
   end
   if kosType ~= nil then
@@ -2039,6 +2022,11 @@ function Nearby:Seen(name, classFile, guild, kosType, level)
   if isNew and not self.alerted[key] then
     self.alerted[key] = true
     self:AlertNewEnemy(e)
+    local b=KillOnSight_Bounty
+    b:RevengeNearby(e)
+    if b:AlertsEnabled() and b:Get(e.fullName) and not DB:LookupHonor(e.fullName) and not e.kosType and not KillOnSight_Util:IsDisabledInstance() then
+      b:Print(KillOnSight_BountyText("Bounty").." — "..e.fullName)
+    end
   end
 
   -- ensure visible if we have at least one entry
@@ -2057,7 +2045,7 @@ function Nearby:Seen(name, classFile, guild, kosType, level)
     self._fadeGroup:Stop()
   end
 
-  self:Refresh()
+  self:ScheduleRefresh()
 end
 
 -- Remove a single entry immediately (used to prevent "ghost" nearby entries on clients where
@@ -2091,7 +2079,8 @@ function Nearby:OnNameplateRemoved(unit)
         return
     end
 
-    local name = GetUnitNameSafe and GetUnitNameSafe(unit) or nil
+    local name = (self.plateNames and self.plateNames[unit]) or KillOnSight_Identity:UnitPlayerName(unit)
+    if self.plateNames then self.plateNames[unit]=nil end
     if not name and GetUnitName then
         name = GetUnitName(unit)
     end

@@ -60,7 +60,8 @@ local function BestChannel()
 end
 
 local function Send(channel, msg)
-  C_ChatInfo.SendAddonMessage(PREFIX, msg, channel)
+  local send=(C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
+  if send then send(PREFIX,msg,channel) end
 end
 
 local function Escape(s)
@@ -219,7 +220,8 @@ local function SendChunks(channel, lines)
 end
 
 function Sync:Init()
-  C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+  local register=(C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
+  if register then register(PREFIX) end
 end
 
 function Sync:Hello()

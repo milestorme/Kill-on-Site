@@ -47,7 +47,7 @@ function dataobj:OnClick(btn)
     prof.minimap = prof.minimap or { hide=false, minimapPos=220 }
 
     local isPlayerTarget = UnitExists("target") and UnitIsPlayer("target")
-    local tName = isPlayerTarget and UnitName("target") or nil
+    local tName = isPlayerTarget and KillOnSight_Identity:UnitPlayerName("target") or nil
     local already = false
     if tName and tName ~= "" then
       if DB.HasPlayer then
@@ -64,7 +64,7 @@ function dataobj:OnClick(btn)
             DEFAULT_CHAT_FRAME:AddMessage("|cff00d0ff"..L.ADDON_PREFIX..":|r "..L.ERR_NO_PLAYER_TARGET)
             return
           end
-          local name = UnitName("target")
+          local name = KillOnSight_Identity:UnitPlayerName("target")
           if (DB.HasPlayer and DB:HasPlayer(name)) or (DB.LookupPlayer and DB:LookupPlayer(name)) then
             return
           end
@@ -80,6 +80,8 @@ function dataobj:OnClick(btn)
           end
         end
       },
+      { text=KillOnSight_BountyText("Bounty"),notCheckable=true,func=function() KillOnSight_Bounty:Open() end },
+      { text=KillOnSight_BountyText("Revenge"),notCheckable=true,func=function() KillOnSight_GUI:OpenBounty(nil,true) end },
       { text = L.UI_SYNC, notCheckable = true, func = function()
           if KillOnSight_Sync and KillOnSight_Sync.RequestDiff then
             KillOnSight_Sync:RequestDiff()

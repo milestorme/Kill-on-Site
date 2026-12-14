@@ -158,3 +158,32 @@ L.UI_NEARBY_BG_DARKNESS = "附近窗口背景深色度"
 -- Battleground options
 L.UI_BATTLEGROUNDS = "战场"
 L.UI_BG_MUTE_SOUNDS = "在战场中静音所有提示音"
+
+L.UI_WHATS_NEW_TITLE = "KillOnSight %s 更新内容"
+L.UI_SHARE = "分享"
+L.UI_SHARE_DIALOG_TITLE = "分享所选条目"
+L.UI_SHARE_COPY_HINT = "按 Ctrl+C 复制此消息，然后粘贴到聊天框并按 Enter。"
+L.UI_SHARE_IMPORT = "导入"
+L.UI_SHARE_CANCEL = "取消"
+L.UI_SHARE_IMPORT_KOS_TITLE = "导入 KoS 目标？"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "导入 Guild KoS？"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "导入荣誉名单条目？"
+L.UI_SHARE_REVIEW_KOS = "请确认此名称。导入后会添加到你的 KoS 名单。"
+L.UI_SHARE_REVIEW_GUILD = "请确认此公会。导入后会添加到你的 Guild KoS 名单。"
+L.UI_SHARE_REVIEW_HONOR = "请确认此名称。导入后会添加到你的荣誉名单。"
+L.UI_SHARE_SELECT_ONE = "请选择一个条目进行分享。"
+L.UI_SHARE_IMPORTED = "已导入 %d 个新条目。"
+L.UI_SHARE_TARGET_LABEL = "分享 KoS 目标"
+L.UI_SHARE_GUILD_LABEL = "分享 KoS 公会"
+L.UI_SHARE_HONOR_LABEL = "分享荣誉名单"
+L.UI_TARGETED_ALERTS_HEADING = "被敌方选中提醒"
+L.UI_TAB_HONOR = "荣誉"
+L.UI_ADD_HONOR = "加入荣誉名单"
+L.UI_REMOVE_HONOR = "从荣誉名单移除"
+L.UI_TARGETED_ALERT = "敌方玩家正在选中你"
+L.UI_TARGETED_WARNING = "敌方玩家正在选中你：%s"
+
+L.MSG_NEWER_VERSION = '检测到更新的 KillOnSight 版本：%s'
+L.MSG_CURRENT_VERSION = '当前版本：%s'
+L.MSG_UPDATE_HINT = '请通过你常用的插件下载渠道更新。'
+L.MSG_VERSION = 'KillOnSight 版本：%s'

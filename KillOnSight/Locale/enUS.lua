@@ -171,3 +171,32 @@ L.UI_NEARBY_BG_DARKNESS = "Nearby background darkness"
 L.UI_BATTLEGROUNDS = "Battlegrounds"
 L.UI_BG_MUTE_SOUNDS = "Mute all notification sounds in battlegrounds"
 
+
+L.UI_WHATS_NEW_TITLE = "What's New in KillOnSight %s"
+L.UI_SHARE = "Share"
+L.UI_SHARE_DIALOG_TITLE = "Share selected entry"
+L.UI_SHARE_COPY_HINT = "Press Ctrl+C to copy this message, then paste it into chat and press Enter."
+L.UI_SHARE_IMPORT = "Import"
+L.UI_SHARE_CANCEL = "Cancel"
+L.UI_SHARE_IMPORT_KOS_TITLE = "Import KoS target?"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "Import Guild KoS?"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "Import Honor entry?"
+L.UI_SHARE_REVIEW_KOS = "Review this name. Import adds it to your KoS list."
+L.UI_SHARE_REVIEW_GUILD = "Review this guild. Import adds it to your Guild KoS list."
+L.UI_SHARE_REVIEW_HONOR = "Review this name. Import adds it to your Honor list."
+L.UI_SHARE_SELECT_ONE = "Select one entry to share."
+L.UI_SHARE_IMPORTED = "%d new entries imported."
+L.UI_SHARE_TARGET_LABEL = "KoS Target Share"
+L.UI_SHARE_GUILD_LABEL = "KoS Guild Share"
+L.UI_SHARE_HONOR_LABEL = "Honor Share"
+L.UI_TARGETED_ALERTS_HEADING = "Target Alerts"
+L.UI_TAB_HONOR = "Honor"
+L.UI_ADD_HONOR = "Add to Honor List"
+L.UI_REMOVE_HONOR = "Remove from Honor List"
+L.UI_TARGETED_ALERT = "Enemy targeting you"
+L.UI_TARGETED_WARNING = "ENEMY TARGETING YOU: %s"
+
+L.MSG_NEWER_VERSION = 'A newer KillOnSight version was detected: %s'
+L.MSG_CURRENT_VERSION = 'Your version: %s'
+L.MSG_UPDATE_HINT = 'Please update via your usual addon download source.'
+L.MSG_VERSION = 'KillOnSight version: %s'

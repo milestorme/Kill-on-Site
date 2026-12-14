@@ -225,6 +225,21 @@ function DB:Init()
   DeepCopy(realmDB, DEFAULTS)
   self.realmKey = key
   self.realmDB = realmDB
+  -- Move old base-name entries only when a stored realm proves the identity.
+  local players=realmDB.data.players
+  if players and not realmDB.classicRealmKeys then
+    local moves={}
+    for key,e in pairs(players) do
+      if type(e)=="table" and type(e.fullName)=="string" and e.fullName:find("-",1,true) then
+        local canonical=KillOnSight_Identity:ClassicName(e.fullName)
+        if key~=canonical:lower() and not players[canonical:lower()] then moves[key]=canonical end
+      end
+    end
+    for key,n in pairs(moves) do
+      if not players[n:lower()] then local e=players[key]; e.name=n; players[n:lower()]=e; players[key]=nil end
+    end
+    realmDB.classicRealmKeys=true
+  end
 
   -- Force ultra-minimal Nearby window (no option to change)
   realmDB.profile.nearbyMinimal = true
@@ -245,9 +260,18 @@ function DB:Init()
   -- Default the range clamp to ON for TBC 2.5.5+ through MoP 5.5.3, OFF otherwise.
   if realmDB.profile.nearbyRangeClampEnabled == nil then
     local toc = select(4, GetBuildInfo())
-    local clampDefault = (type(toc) == "number") and (toc >= 20505) and (toc <= 50503)
+    local clampDefault = (type(toc) == "number") and (toc >= 20505) and (toc <= 50504)
     realmDB.profile.nearbyRangeClampEnabled = clampDefault
   end
+
+  -- Keep the original profile as Default. Named profiles are options only.
+  realmDB.classicProfiles=realmDB.classicProfiles or {}
+  realmDB.profileByCharacter=realmDB.profileByCharacter or {}
+  self.character=UnitName("player") or "player"
+  local selected=realmDB.profileByCharacter[self.character]
+  self.profileName=selected and realmDB.classicProfiles[selected] and selected or "Default"
+  self.activeProfile=realmDB.classicProfiles[self.profileName] or realmDB.profile
+  DeepCopy(self.activeProfile,DEFAULTS.profile)
 
   -- prune very old change log if it grew huge
   local data = realmDB.data
@@ -271,7 +295,44 @@ function DB:Init()
   end
 end
 
-function DB:GetProfile() return self.realmDB.profile end
+function DB:GetProfile() return self.activeProfile or self.realmDB.profile end
+-- Apply switches at login so every widget and LibDBIcon sees the same table.
+function DB:ProfileCommand(line)
+  local r=self.realmDB
+  local profiles,assignments=r.classicProfiles,r.profileByCharacter
+  local op,name=(line or ""):match("^(%S+)%s*(.-)%s*$")
+  if not op or op=="list" then
+    local names={"Default"}
+    for n in pairs(profiles) do names[#names+1]=n end
+    table.sort(names)
+    return "Active: "..self.profileName.." | Next login: "..(assignments[self.character] or "Default").." | "..table.concat(names,", ")
+  end
+  if not name or name=="" or #name>40 or name:find("[|%c]") then return "Supply a profile name (1-40 bytes)." end
+  if op=="create" or op=="copy" then
+    if name=="Default" or profiles[name] then return "Profile already exists." end
+    local t={}
+    DeepCopy(t,op=="copy" and self:GetProfile() or DEFAULTS.profile)
+    profiles[name]=t
+    assignments[self.character]=name
+  elseif op=="use" and (name=="Default" or profiles[name]) then
+    assignments[self.character]=name
+  elseif op=="rename" and self.profileName~="Default" and not profiles[name] and name~="Default" then
+    profiles[name]=self.activeProfile;profiles[self.profileName]=nil
+    for k,n in pairs(assignments) do if n==self.profileName then assignments[k]=name end end
+    self.profileName=name
+    return "Renamed to "..name
+  elseif (op=="delete" or op=="reset") and profiles[name] then
+    if name==self.profileName then return "Switch profiles and reload first." end
+    if op=="delete" then
+      for _,n in pairs(assignments) do if n==name then return "Profile is still assigned." end end
+      profiles[name]=nil
+    else
+      profiles[name]={};DeepCopy(profiles[name],DEFAULTS.profile)
+    end
+    return "Updated "..name
+  else return "/kos profile list, copy, create, use, rename, reset or delete" end
+  return "Selected "..name..". Type /reload to apply."
+end
 function DB:GetData() return self.realmDB.data end
 
 function DB:GetOldestChangeSeq()
@@ -364,16 +425,11 @@ function DB:AddPlayer(name, listType, reason, addedBy, class, realm, fullName, g
   name = norm(name); if not name then return false end
   local key = name:lower()
 
-  -- If caller didn't provide realm/fullName, try to derive from a Name-Realm string.
-  if (not fullName or fullName == "") and type(name) == "string" and name:find("-", 1, true) then
-    fullName = name
-    local base, r = name:match("^([^%-]+)%-(.+)$")
-    if base and r and base ~= "" then
-      name = base
-      key = name:lower()
-      realm = realm or r
-    end
-  end
+  local identity=KillOnSight_Identity
+  fullName=identity:Qualify(fullName or name,realm)
+  name=identity:ClassicName(fullName or name)
+  key=name:lower()
+  realm=realm or (fullName and fullName:match("^[^%-]+%-(.+)$"))
 
   local d = self:GetData()
   local existing = d.players[key]
@@ -386,7 +442,7 @@ end
 
 function DB:RemovePlayer(name)
   name = norm(name); if not name then return false end
-  local key = name:lower()
+  local key = KillOnSight_Identity:ClassicName(name):lower()
   local d = self:GetData()
   if d.players[key] then
     d.players[key] = nil
@@ -424,7 +480,7 @@ end
 
 function DB:LookupPlayer(name)
   if not name then return nil end
-  return self:GetData().players[name:lower()]
+  return self:GetData().players[KillOnSight_Identity:ClassicName(name):lower()]
 end
 
 function DB:LookupGuild(guild)
@@ -434,7 +490,7 @@ end
 
 function DB:SetPlayerClass(name, class)
   if not name or not class then return false end
-  local key = name:lower()
+  local key = KillOnSight_Identity:ClassicName(name):lower()
   local d = self:GetData()
   local e = d.players[key]
   if not e then return false end
@@ -450,7 +506,7 @@ end
 -- This is metadata only and does not affect detection.
 function DB:SetPlayerReason(name, reason)
   name = norm(name); if not name then return false end
-  local key = name:lower()
+  local key = KillOnSight_Identity:ClassicName(name):lower()
   local d = self:GetData()
   local e = d.players[key]
   if not e then return false end
@@ -490,18 +546,41 @@ end
 
 -- Enemy encounter stats (separate from KoS/Guild lists; not synced)
 local function _StatsKey(name)
-  if not name or name == "" then return nil end
-  local matched = name:match("^[^-]+")
-  return (matched or name):lower()
+  if not name or name=="" then return end
+  local full=KillOnSight_Identity:NormalizePlayerName(name)
+  if not full then return end
+  local n,r=full:match("^([^%-]+)%-(.+)$")
+  if r and r:lower()==(KillOnSight_Identity:LocalRealm() or ""):lower() then full=n end
+  return full:lower()
 end
-
+function DB:StatsGetPlayer(name)
+  return (self:GetData().statsPlayers or {})[_StatsKey(name)]
+end
+function DB:LookupHonor(name)
+  return (self:GetData().honorPlayers or {})[_StatsKey(name)]
+end
+function DB:AddHonor(name,class)
+  local key=_StatsKey(name)
+  if not key or self:LookupHonor(name) then return false end
+  local d=self:GetData(); d.honorPlayers=d.honorPlayers or {}
+  d.honorPlayers[key]={name=name,class=class,addedAt=Now()}
+  if KillOnSight_Nearby then KillOnSight_Nearby:ScheduleRefresh() end
+  return true
+end
+function DB:RemoveHonor(name)
+  local key=_StatsKey(name)
+  if not key or not self:LookupHonor(name) then return false end
+  self:GetData().honorPlayers[key]=nil
+  if KillOnSight_Nearby then KillOnSight_Nearby:ScheduleRefresh() end
+  return true
+end
 -- Update / create an enemy stats record WITHOUT incrementing encounter count.
 --
 -- We treat "seenCount" as *encounters*, not raw detection events.
 -- The encounter counter is incremented only when an encounter resolves
 -- (win/loss/timeout) via StatsAddSeenEncounter().
 -- Optional guid lets us backfill class for enemies where we don't yet have a unit.
-function DB:NoteEnemySeen(name, classFile, guild, guid)
+function DB:NoteEnemySeen(name, classFile, guild, guid, fullName)
   local d = self:GetData()
   d.statsPlayers = d.statsPlayers or {}
 
@@ -512,7 +591,7 @@ function DB:NoteEnemySeen(name, classFile, guild, guid)
   local e = d.statsPlayers[key]
   if not e then
     e = {
-      name = name:match("^[^-]+") or name,
+      name = name,
       firstSeenAt = now,
       lastSeenAt = now,
       seenCount = 0, -- incremented by StatsAddSeenEncounter()
@@ -526,12 +605,8 @@ function DB:NoteEnemySeen(name, classFile, guild, guid)
     end
   end
 
-  -- If we weren't given class, try GUID lookup (works on many clients when GUID is resolvable).
-  if (not classFile or classFile == "") and guid and guid ~= "" and GetPlayerInfoByGUID then
-    local _, cls = GetPlayerInfoByGUID(guid)
-    classFile = cls
-  end
-
+  e.guid = guid or e.guid
+  e.fullName = fullName or e.fullName
   if classFile and classFile ~= "" then
     local cf = _NormalizeClassForDB(classFile) or classFile
     if e.classFile ~= cf then
@@ -553,7 +628,7 @@ local function _EnsureStatsEntry(statsPlayers, key, name, now)
   local e = statsPlayers[key]
   if not e then
     e = {
-      name       = name:match("^[^-]+") or name,
+      name       = name,
       firstSeenAt = now,
       lastSeenAt  = now,
       seenCount   = 0,
@@ -621,90 +696,46 @@ function DB:ApplyRemoteChange(sender, change)
 end
 
 
-function DB:AddLastAttacker(name, guid, zone, guild, classFile)
-  if not name or name == "" then return end
-  local d = self:GetData()
-  d.lastAttackers = d.lastAttackers or {}
-  local keyName = name:lower()
-  local keyGUID = (guid and guid ~= "") and guid or nil
-
-
-  -- Resolve/persist class immediately when possible (prevents "late recolor" after login)
-  local class = _NormalizeClassForDB(classFile)
-  if not class and keyGUID and GetPlayerInfoByGUID then
-    local _, cls = GetPlayerInfoByGUID(keyGUID)
-    class = _NormalizeClassForDB(cls)
-  end
-  -- remove existing entry (prefer GUID match when available)
-  for j = #d.lastAttackers, 1, -1 do
-    local e = d.lastAttackers[j]
-    if e then
-      if keyGUID and e.guid == keyGUID then
-        table.remove(d.lastAttackers, j)
-      elseif (not keyGUID) and e.name and e.name:lower() == keyName then
-        table.remove(d.lastAttackers, j)
-      end
+-- A transient index points to the persisted rows. Rebuild once after
+-- login or a list replacement. Only a repeat attacker needs a row search.
+local attackerList,byGUID
+local function indexedAttackers(db)
+  local rows=db:GetLastAttackers()
+  if rows~=attackerList then
+    attackerList,byGUID=rows,{}
+    for _,e in ipairs(rows) do
+      if e.guid and e.guid~="" then byGUID[e.guid]=e end
     end
   end
-
-  table.insert(d.lastAttackers, 1, { name = name,
-        class = class, guid = guid or "", zone = zone or "", guild = guild or "" })
-
-  -- Keep enemy stats metadata in sync with what we already know for attackers.
-  -- (Encounter counting is handled in Core.lua; this only refreshes metadata.)
-  if self.NoteEnemySeen then
-    self:NoteEnemySeen(name, class, guild, guid)
+  return rows
+end
+function DB:AddLastAttacker(name,guid,zone,guild,class)
+  if not name or not guid or guid=="" then return end
+  local rows=indexedAttackers(self)
+  local e=byGUID[guid]
+  if not e then
+    e={guid=guid}
+    byGUID[guid]=e
+  elseif rows[1]~=e then
+    for i=2,#rows do if rows[i]==e then table.remove(rows,i); break end end
   end
-
-  -- cap
-  while #d.lastAttackers > 200 do
-    table.remove(d.lastAttackers)
+  e.name=name
+  e.zone=zone or e.zone or ""
+  e.class=_NormalizeClassForDB(class) or e.class
+  e.guild=guild or e.guild or ""
+  if rows[1]~=e then table.insert(rows,1,e) end
+  while #rows>200 do
+    local old=table.remove(rows)
+    if old.guid and byGUID[old.guid]==old then byGUID[old.guid]=nil end
   end
 end
 
-function DB:UpdateLastAttackerGuild(name, guild)
-  if (not guild) or guild == "" then return end
-  local d = self:GetData()
-  d.lastAttackers = d.lastAttackers or {}
-
-  local keyName = (name and name ~= "") and name:lower() or nil
-  local keyGUID = (name and name:find("^Player%-")) and name or nil
-  -- If caller passed a GUID in the first arg, match by GUID; otherwise match by name.
-  for j = 1, #d.lastAttackers do
-    local e = d.lastAttackers[j]
-    if e then
-      if keyGUID and e.guid == keyGUID then
-        e.guild = guild
-        if self.NoteEnemySeen then
-          self:NoteEnemySeen(e.name or name, e.class, guild, e.guid)
-        end
-        return
-      elseif (not keyGUID) and keyName and e.name and e.name:lower() == keyName then
-        e.guild = guild
-        if self.NoteEnemySeen then
-          self:NoteEnemySeen(e.name or name, e.class, guild, e.guid)
-        end
-        return
-      end
-    end
-  end
-end
-
-function DB:UpdateLastAttackerGuildByGUID(guid, guild)
-  if not guid or guid == "" then return end
-  if not guild or guild == "" then return end
-  local d = self:GetData()
-  d.lastAttackers = d.lastAttackers or {}
-  for i=1,#d.lastAttackers do
-    local e = d.lastAttackers[i]
-    if e and e.guid == guid then
-      e.guild = guild
-      if self.NoteEnemySeen then
-        self:NoteEnemySeen(e.name, e.class, guild, e.guid)
-      end
-      return true
-    end
-  end
+function DB:UpdateLastAttackerGuildByGUID(guid,guild)
+  indexedAttackers(self)
+  local e=byGUID[guid]
+  if not e or e.guild==guild then return false end
+  e.guild=guild
+  return true
 end
 
 function DB:GetLastAttackers()
@@ -720,13 +751,14 @@ end
 
 
 function DB:ClearStatsPlayers()
+  if KillOnSight_Core then KillOnSight_Core:ResetEncounters() end
   local d = self:GetData()
   d.statsPlayers = {}
   self:_BumpStatsRevision()
 end
 
 function DB:PruneStatsPlayers()
-  local p = (self.realmDB and self.realmDB.profile) or {}
+  local p = self:GetProfile() or {}
   if not p.statsPruneEnabled then return 0 end
 
   local maxDays = tonumber(p.statsPruneMaxDays or 0) or 0

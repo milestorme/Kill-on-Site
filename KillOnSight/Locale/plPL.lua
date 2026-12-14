@@ -152,3 +152,32 @@ L.UI_NEARBY_BG_DARKNESS = "Przyciemnienie tła okna pobliżu"
 -- Battleground options
 L.UI_BATTLEGROUNDS = "Pola bitwy"
 L.UI_BG_MUTE_SOUNDS = "Wycisz wszystkie dźwięki powiadomień na polach bitwy"
+
+L.UI_WHATS_NEW_TITLE = "Nowości w KillOnSight %s"
+L.UI_SHARE = "Udostępnij"
+L.UI_SHARE_DIALOG_TITLE = "Udostępnij wybrany wpis"
+L.UI_SHARE_COPY_HINT = "Naciśnij Ctrl+C, aby skopiować wiadomość, wklej ją na czacie i naciśnij Enter."
+L.UI_SHARE_IMPORT = "Importuj"
+L.UI_SHARE_CANCEL = "Anuluj"
+L.UI_SHARE_IMPORT_KOS_TITLE = "Zaimportować cel KoS?"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "Zaimportować Guild KoS?"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "Zaimportować wpis Honor?"
+L.UI_SHARE_REVIEW_KOS = "Sprawdź tę nazwę. Import doda ją do listy KoS."
+L.UI_SHARE_REVIEW_GUILD = "Sprawdź tę gildię. Import doda ją do listy Guild KoS."
+L.UI_SHARE_REVIEW_HONOR = "Sprawdź tę nazwę. Import doda ją do listy Honor."
+L.UI_SHARE_SELECT_ONE = "Wybierz jeden wpis do udostępnienia."
+L.UI_SHARE_IMPORTED = "Zaimportowano %d nowych wpisów."
+L.UI_SHARE_TARGET_LABEL = "Udostępnij cel KoS"
+L.UI_SHARE_GUILD_LABEL = "Udostępnij Guild KoS"
+L.UI_SHARE_HONOR_LABEL = "Udostępnij Honor"
+L.UI_TARGETED_ALERTS_HEADING = "Alerty namierzania"
+L.UI_TAB_HONOR = "Honor"
+L.UI_ADD_HONOR = "Dodaj do listy honorowej"
+L.UI_REMOVE_HONOR = "Usuń z listy honorowej"
+L.UI_TARGETED_ALERT = "Wróg bierze cię na cel"
+L.UI_TARGETED_WARNING = "WRÓG BIERZE CIĘ NA CEL: %s"
+
+L.MSG_NEWER_VERSION = 'Wykryto nowszą wersję KillOnSight: %s'
+L.MSG_CURRENT_VERSION = 'Twoja wersja: %s'
+L.MSG_UPDATE_HINT = 'Zaktualizuj dodatek z używanego źródła pobierania.'
+L.MSG_VERSION = 'Wersja KillOnSight: %s'

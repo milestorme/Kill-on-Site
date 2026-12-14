@@ -158,3 +158,32 @@ L.UI_NEARBY_BG_DARKNESS = "Donkerheid van nabijheidsvenster-achtergrond"
 -- Battleground options
 L.UI_BATTLEGROUNDS = "Slagvelden"
 L.UI_BG_MUTE_SOUNDS = "Alle meldingsgeluiden dempen in slagvelden"
+
+L.UI_WHATS_NEW_TITLE = "Nieuw in KillOnSight %s"
+L.UI_SHARE = "Delen"
+L.UI_SHARE_DIALOG_TITLE = "Geselecteerde item delen"
+L.UI_SHARE_COPY_HINT = "Druk op Ctrl+C om dit bericht te kopiëren, plak het in de chat en druk op Enter."
+L.UI_SHARE_IMPORT = "Importeren"
+L.UI_SHARE_CANCEL = "Annuleren"
+L.UI_SHARE_IMPORT_KOS_TITLE = "KoS-doel importeren?"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "Guild KoS importeren?"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "Honor-item importeren?"
+L.UI_SHARE_REVIEW_KOS = "Controleer deze naam. Importeren voegt deze toe aan je KoS-lijst."
+L.UI_SHARE_REVIEW_GUILD = "Controleer deze gilde. Importeren voegt deze toe aan je Guild KoS-lijst."
+L.UI_SHARE_REVIEW_HONOR = "Controleer deze naam. Importeren voegt deze toe aan je Honor-lijst."
+L.UI_SHARE_SELECT_ONE = "Selecteer één item om te delen."
+L.UI_SHARE_IMPORTED = "%d nieuwe items geïmporteerd."
+L.UI_SHARE_TARGET_LABEL = "KoS-doel delen"
+L.UI_SHARE_GUILD_LABEL = "KoS-gilde delen"
+L.UI_SHARE_HONOR_LABEL = "Honor delen"
+L.UI_TARGETED_ALERTS_HEADING = "Doelwitmeldingen"
+L.UI_TAB_HONOR = "Eer"
+L.UI_ADD_HONOR = "Toevoegen aan erelijst"
+L.UI_REMOVE_HONOR = "Verwijderen van erelijst"
+L.UI_TARGETED_ALERT = "Vijand richt zich op jou"
+L.UI_TARGETED_WARNING = "VIJAND RICHT ZICH OP JOU: %s"
+
+L.MSG_NEWER_VERSION = 'Een nieuwere KillOnSight-versie is gevonden: %s'
+L.MSG_CURRENT_VERSION = 'Jouw versie: %s'
+L.MSG_UPDATE_HINT = 'Werk bij via je gebruikelijke addon-downloadbron.'
+L.MSG_VERSION = 'KillOnSight-versie: %s'

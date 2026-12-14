@@ -163,3 +163,32 @@ L.UI_NEARBY_BG_DARKNESS = "근처 창 배경 어두움"
 -- Battleground options
 L.UI_BATTLEGROUNDS = "전장"
 L.UI_BG_MUTE_SOUNDS = "전장에서 모든 알림 소리 음소거"
+
+L.UI_WHATS_NEW_TITLE = "KillOnSight %s 새로운 기능"
+L.UI_SHARE = "공유"
+L.UI_SHARE_DIALOG_TITLE = "선택한 항목 공유"
+L.UI_SHARE_COPY_HINT = "Ctrl+C를 눌러 복사한 뒤 채팅에 붙여넣고 Enter를 누르세요."
+L.UI_SHARE_IMPORT = "가져오기"
+L.UI_SHARE_CANCEL = "취소"
+L.UI_SHARE_IMPORT_KOS_TITLE = "KoS 대상자를 가져올까요?"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "Guild KoS를 가져올까요?"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "명예 목록 항목을 가져올까요?"
+L.UI_SHARE_REVIEW_KOS = "이 이름을 확인하세요. 가져오면 KoS 목록에 추가됩니다."
+L.UI_SHARE_REVIEW_GUILD = "이 길드를 확인하세요. 가져오면 Guild KoS 목록에 추가됩니다."
+L.UI_SHARE_REVIEW_HONOR = "이 이름을 확인하세요. 가져오면 명예 목록에 추가됩니다."
+L.UI_SHARE_SELECT_ONE = "공유할 항목 하나를 선택하세요."
+L.UI_SHARE_IMPORTED = "새 항목 %d개를 가져왔습니다."
+L.UI_SHARE_TARGET_LABEL = "KoS 대상 공유"
+L.UI_SHARE_GUILD_LABEL = "KoS 길드 공유"
+L.UI_SHARE_HONOR_LABEL = "명예 목록 공유"
+L.UI_TARGETED_ALERTS_HEADING = "대상 지정 알림"
+L.UI_TAB_HONOR = "명예"
+L.UI_ADD_HONOR = "명예 목록에 추가"
+L.UI_REMOVE_HONOR = "명예 목록에서 제거"
+L.UI_TARGETED_ALERT = "적 플레이어가 나를 대상으로 지정"
+L.UI_TARGETED_WARNING = "적이 나를 대상으로 지정: %s"
+
+L.MSG_NEWER_VERSION = '더 새로운 KillOnSight 버전을 확인했습니다: %s'
+L.MSG_CURRENT_VERSION = '현재 버전: %s'
+L.MSG_UPDATE_HINT = '평소 이용하는 애드온 배포처에서 업데이트하세요.'
+L.MSG_VERSION = 'KillOnSight 버전: %s'

@@ -2,7 +2,7 @@
 ## Title: Kill on Sight
 ## Notes: Kill on Sight notifier and tracking addon
 ## Author: Milestorme
-## Version: 3.3.0
+## Version: 4.0.0
 ## Category: Combat
 ## IconTexture: Interface/AddOns/KillOnSight/Images/icon.tga
 ## SavedVariables: KillOnSightDB
@@ -26,8 +26,12 @@ Locale/jaJP.lua
 Locale/nlNL.lua
 Locale/daDK.lua
 Locale/plPL.lua
+Locale/Bounty.lua
+Modules/PlayerIdentity.lua
 Modules/Database.lua
 Modules/Util.lua
+Modules/AlertAudio.lua
+Modules/Share.lua
 Modules/Notifier.lua
 Modules/NearbyFrame.lua
 Modules/Detector.lua
@@ -37,4 +41,14 @@ Modules/GUI.lua
 Modules/Minimap.lua
 Modules/Portrait.lua
 Modules/SpyImport.lua
+Modules/Bounty/Core.lua
+Modules/Bounty/Database.lua
+Modules/Bounty/Claims.lua
+Modules/Bounty/Sync.lua
+Modules/Bounty/UI.lua
+Modules/Bounty/DeathRecap.lua
+Modules/Bounty/Progress.lua
+Modules/Bounty/Revenge.lua
+Modules/Bounty/Tests.lua
+Modules/ClassicAlerts.lua
 Modules/Core.lua

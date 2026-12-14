@@ -370,7 +370,7 @@ function Notifier:Sound()
   if IsBattlegroundSoundMuted() then return end
   local DB = GetDB()
   if not DB or not DB.GetProfile or not DB:GetProfile().enableSound then return end
-  PlaySound(SOUNDKIT.RAID_WARNING, "Master")
+  KillOnSight_AlertAudio:Play("kos")
 end
 
 function Notifier:Flash()
@@ -394,12 +394,7 @@ end
 
 function Notifier:NotifyPlayer(listType, name, reason)
   if SuppressInGoblinTown() or IsInSanctuary() then return end
-  -- Always update the Nearby list first.
   local nearby = _G.KillOnSight_Nearby
-  if nearby and nearby.Seen then
-    nearby:Seen(name, nil, nil, listType, nil)
-  end
-
   -- Rollback-style behavior requested: KoS/Guild alerts fire ONLY once while the
   -- player remains in the Nearby list (no time-based throttling).
   local doChat, doStrong = true, true
@@ -421,12 +416,7 @@ end
 
 function Notifier:NotifyGuild(listType, name, guild, reason)
   if SuppressInGoblinTown() or IsInSanctuary() then return end
-  -- Always update the Nearby list first.
   local nearby = _G.KillOnSight_Nearby
-  if nearby and nearby.Seen then
-    nearby:Seen(name, nil, guild, listType, nil)
-  end
-
   -- Rollback-style behavior requested: KoS/Guild alerts fire ONLY once while the
   -- player remains in the Nearby list (no time-based throttling).
   local doChat, doStrong = true, true
@@ -532,7 +522,7 @@ function Notifier:CenterWarning(msg)
     return
   end
 end
-function Notifier:NotifyHidden(name, spellName, guid)
+function Notifier:NotifyHidden(name, spellName, guid, classFile)
   if SuppressInGoblinTown() or IsInSanctuary() then return end
   local DB = GetDB()
   local prof = DB and DB.GetProfile and DB:GetProfile() or {}
@@ -540,12 +530,6 @@ function Notifier:NotifyHidden(name, spellName, guid)
   -- Master stealth toggle (live)
   if prof.stealthDetectEnabled == false then
     return
-  end
-
-  local classFile
-  if guid and GetPlayerInfoByGUID then
-    local _, cls = GetPlayerInfoByGUID(guid)
-    classFile = cls
   end
 
   local coloredName = ColorizeName(name, classFile)
@@ -561,7 +545,7 @@ function Notifier:NotifyHidden(name, spellName, guid)
   end
   -- Stealth sound (independent of the main KoS/Guild sound toggle)
   if prof.stealthDetectSound ~= false and not IsBattlegroundSoundMuted() then
-    local ok = pcall(PlaySoundFile, "Interface\\AddOns\\KillOnSight\\Sounds\\detected-stealth.mp3", "Master")
+    local ok = pcall(KillOnSight_AlertAudio.Play,KillOnSight_AlertAudio,"stealth")
     if not ok then
       PlaySound(SOUNDKIT.RAID_WARNING, "Master")
     end
@@ -571,12 +555,6 @@ function Notifier:NotifyHidden(name, spellName, guid)
     self:Flash()
   end
 
-  -- Add to Nearby list (pass class so row can be colored/iconed)
-  if prof.stealthDetectAddToNearby ~= false then
-    if _G.KillOnSight_Nearby and _G.KillOnSight_Nearby.Seen then
-      _G.KillOnSight_Nearby:Seen(name, classFile, nil, L.HIDDEN, nil)
-    end
-  end
 end
 
 function Notifier:NotifyActivity(listType, name, activity, reason)

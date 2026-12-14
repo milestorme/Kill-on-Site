@@ -158,3 +158,32 @@ L.UI_NEARBY_BG_DARKNESS = "Mørkhed på baggrund i nær-vinduet"
 -- Battleground options
 L.UI_BATTLEGROUNDS = "Slagmarker"
 L.UI_BG_MUTE_SOUNDS = "Slå alle notifikationslyde fra i slagmarker"
+
+L.UI_WHATS_NEW_TITLE = "Nyt i KillOnSight %s"
+L.UI_SHARE = "Del"
+L.UI_SHARE_DIALOG_TITLE = "Del valgt post"
+L.UI_SHARE_COPY_HINT = "Tryk Ctrl+C for at kopiere beskeden, indsæt den i chatten, og tryk Enter."
+L.UI_SHARE_IMPORT = "Importér"
+L.UI_SHARE_CANCEL = "Annuller"
+L.UI_SHARE_IMPORT_KOS_TITLE = "Importér KoS-mål?"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "Importér Guild KoS?"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "Importér Honor-post?"
+L.UI_SHARE_REVIEW_KOS = "Gennemse dette navn. Import føjer det til din KoS-liste."
+L.UI_SHARE_REVIEW_GUILD = "Gennemse denne guild. Import føjer den til din Guild KoS-liste."
+L.UI_SHARE_REVIEW_HONOR = "Gennemse dette navn. Import føjer det til din Honor-liste."
+L.UI_SHARE_SELECT_ONE = "Vælg én post, der skal deles."
+L.UI_SHARE_IMPORTED = "%d nye poster importeret."
+L.UI_SHARE_TARGET_LABEL = "Del KoS-mål"
+L.UI_SHARE_GUILD_LABEL = "Del KoS-guild"
+L.UI_SHARE_HONOR_LABEL = "Del Honor"
+L.UI_TARGETED_ALERTS_HEADING = "Målrettelsesalarmer"
+L.UI_TAB_HONOR = "Ære"
+L.UI_ADD_HONOR = "Føj til æreslisten"
+L.UI_REMOVE_HONOR = "Fjern fra æreslisten"
+L.UI_TARGETED_ALERT = "Fjende har dig som mål"
+L.UI_TARGETED_WARNING = "FJENDE HAR DIG SOM MÅL: %s"
+
+L.MSG_NEWER_VERSION = 'En nyere KillOnSight-version blev fundet: %s'
+L.MSG_CURRENT_VERSION = 'Din version: %s'
+L.MSG_UPDATE_HINT = 'Opdater via din sædvanlige addon-downloadkilde.'
+L.MSG_VERSION = 'KillOnSight-version: %s'

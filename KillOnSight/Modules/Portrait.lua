@@ -58,29 +58,7 @@ end
 
 local function IsKoSTarget()
   if not UnitExists("target") or not UnitIsPlayer("target") then return false end
-  local n = UnitName and UnitName("target")
-  local r
-  if UnitFullName then
-    local _n, _r = UnitFullName("target")
-    if _r and _r ~= "" then r = _r end
-  end
-  local short = NormalizeName(n)
-  if not short then return false end
-
-  local DB = _G.KillOnSight_DB
-  if not DB or not DB.GetData then return false end
-  local data = DB:GetData()
-  if not data or not data.players then return false end
-
-  local keyShort = short:lower()
-  if data.players[keyShort] then return true end
-
-  if r and r ~= "" then
-    local keyFull = (n .. "-" .. r):lower()
-    if data.players[keyFull] then return true end
-  end
-
-  return false
+  return KillOnSight_DB:HasPlayer(KillOnSight_Identity:UnitPlayerName("target"))
 end
 
 local function IsGuildKoSTarget()
@@ -125,13 +103,7 @@ local function ApplyBorder(mode)
 end
 
 local function Update()
-  if not GetTargetFrameTexture() then
-    if C_Timer and C_Timer.After then
-      C_Timer.After(0.2, Update)
-    end
-    return
-  end
-
+  if not GetTargetFrameTexture() then return end
   -- IMPORTANT:
   -- Keep ALL KoS/Guild behavior for PLAYER targets exactly as-is.
   -- Additionally, show Blizzard-style rare/elite dragons for NPC targets.
@@ -148,9 +120,13 @@ local function Update()
     if IsKoSTarget() then
       ApplyBorder("rare")
       return
-    elseif IsGuildKoSTarget() then
+    elseif IsGuildKoSTarget() and not KillOnSight_DB:LookupHonor(KillOnSight_Identity:UnitPlayerName("target")) then
       ApplyBorder("elite")
       return
+    end
+    local full=KillOnSight_Identity:UnitPlayerName("target")
+    if KillOnSight_Bounty:Get(full) and not KillOnSight_DB:LookupHonor(full) then
+      ApplyBorder("rare"); GetTargetFrameTexture():SetVertexColor(.72,.42,1,1); return
     end
     -- Non-KoS player: restore our own texture only (see note above about
     -- avoiding TargetFrame_CheckClassification for frame-skin compatibility).
@@ -173,6 +149,7 @@ local function Update()
 end
 
 
+KillOnSight_RefreshBountyPortrait=Update
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:RegisterEvent("PLAYER_TARGET_CHANGED")

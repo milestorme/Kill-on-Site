@@ -152,3 +152,32 @@ L.UI_NEARBY_BG_DARKNESS = "付近ウィンドウ背景の暗さ"
 -- Battleground options
 L.UI_BATTLEGROUNDS = "戦場"
 L.UI_BG_MUTE_SOUNDS = "戦場ではすべての通知サウンドをミュート"
+
+L.UI_WHATS_NEW_TITLE = "KillOnSight %s の新機能"
+L.UI_SHARE = "共有"
+L.UI_SHARE_DIALOG_TITLE = "選択した項目を共有"
+L.UI_SHARE_COPY_HINT = "Ctrl+Cでコピーし、チャットに貼り付けてEnterを押してください。"
+L.UI_SHARE_IMPORT = "インポート"
+L.UI_SHARE_CANCEL = "キャンセル"
+L.UI_SHARE_IMPORT_KOS_TITLE = "KoS対象をインポートしますか？"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "Guild KoSをインポートしますか？"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "Honor項目をインポートしますか？"
+L.UI_SHARE_REVIEW_KOS = "この名前を確認してください。インポートするとKoSリストに追加されます。"
+L.UI_SHARE_REVIEW_GUILD = "このギルドを確認してください。インポートするとGuild KoSリストに追加されます。"
+L.UI_SHARE_REVIEW_HONOR = "この名前を確認してください。インポートするとHonorリストに追加されます。"
+L.UI_SHARE_SELECT_ONE = "共有する項目を1つ選択してください。"
+L.UI_SHARE_IMPORTED = "新しい項目を%d件インポートしました。"
+L.UI_SHARE_TARGET_LABEL = "KoS対象を共有"
+L.UI_SHARE_GUILD_LABEL = "KoSギルドを共有"
+L.UI_SHARE_HONOR_LABEL = "Honorを共有"
+L.UI_TARGETED_ALERTS_HEADING = "ターゲット警告"
+L.UI_TAB_HONOR = "名誉"
+L.UI_ADD_HONOR = "名誉リストに追加"
+L.UI_REMOVE_HONOR = "名誉リストから削除"
+L.UI_TARGETED_ALERT = "敵プレイヤーがあなたをターゲット中"
+L.UI_TARGETED_WARNING = "敵があなたをターゲット中: %s"
+
+L.MSG_NEWER_VERSION = '新しい KillOnSight のバージョンを検出しました: %s'
+L.MSG_CURRENT_VERSION = '現在のバージョン: %s'
+L.MSG_UPDATE_HINT = '普段利用しているアドオン配布元から更新してください。'
+L.MSG_VERSION = 'KillOnSight のバージョン: %s'

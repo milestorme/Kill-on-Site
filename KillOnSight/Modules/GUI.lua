@@ -1,3 +1,5 @@
+local T=KillOnSight_BountyText
+local function OpenShare(kind,names) KillOnSight_Share:Open(kind,names) end
 -- GUI.lua
 local ADDON_NAME = ...
 local L = KillOnSight_L
@@ -196,9 +198,10 @@ local function EnsureNoteEditor()
   return f
 end
 
-local function OpenNoteEditor(playerName)
+local function OpenNoteEditor(playerName,kind)
   local f = EnsureNoteEditor()
   local e = (playerName and DB and DB.LookupPlayer and DB:LookupPlayer(playerName)) or nil
+  if kind=="honor" then e=DB:LookupHonor(playerName) elseif kind=="guild" then e=DB:LookupGuild(playerName) end
   local cur = (e and e.reason) or ""
 
   f._playerName = playerName
@@ -211,7 +214,8 @@ local function OpenNoteEditor(playerName)
     local name = f._playerName
     if not name or name == "" then f:Hide() return end
     local text = f._eb:GetText() or ""
-    if DB and DB.SetPlayerReason then
+    if kind and e then e.reason=text
+    elseif DB and DB.SetPlayerReason then
       DB:SetPlayerReason(name, text)
     elseif DB and DB.LookupPlayer then
       local ent = DB:LookupPlayer(name)
@@ -223,7 +227,8 @@ local function OpenNoteEditor(playerName)
 
   f._btnClear:SetScript("OnClick", function()
     local name = f._playerName
-    if name and name ~= "" and DB and DB.SetPlayerReason then
+    if kind and e then e.reason=nil
+    elseif name and name ~= "" and DB and DB.SetPlayerReason then
       DB:SetPlayerReason(name, nil)
     end
     if KillOnSight_GUI and KillOnSight_GUI.RefreshAll then KillOnSight_GUI:RefreshAll() end
@@ -332,7 +337,7 @@ local function CreateScrollList(parent, columns)
           end)
           b:SetScript("OnClick", function(self)
             if self._playerName and self._playerName ~= "" then
-              OpenNoteEditor(self._playerName)
+              OpenNoteEditor(self._playerName,self._kind)
             end
           end)
 
@@ -376,7 +381,7 @@ local function CreateScrollList(parent, columns)
 
   container._UpdateVisible = function(self)
     local items = self.items or {}
-    local total = #items
+    local total = #(items.keys or items)
     content:SetHeight(total * rowH)
 
     local scroll = scrollFrame:GetVerticalScroll() or 0
@@ -384,7 +389,8 @@ local function CreateScrollList(parent, columns)
 
     for i,row in ipairs(rows) do
       local idx = first + i - 1
-      local item = items[idx]
+      local item = (items.keys or items)[idx]
+      if item and items.render then item=items.render(item) end
       if item then
         row._key = item._key
         row:ClearAllPoints()
@@ -394,6 +400,7 @@ local function CreateScrollList(parent, columns)
         for _,col in ipairs(columns) do
           if col.key == "note" then
             if row.noteBtn then
+              row.noteBtn._kind=item._kind
               row.noteBtn._playerName = item._nameRaw
               row.noteBtn._noteText = item._reason
               local has = (item._reason and tostring(item._reason) ~= "")
@@ -568,6 +575,7 @@ local function BuildGuilds()
     out[#out+1] = {
       _key = it.k,
       guild = e.guild,
+      _kind="guild",_nameRaw=e.guild,_reason=e.reason,note="",
       type = e.type,
       -- reason hidden in UI
 
@@ -700,23 +708,22 @@ local function BuildStats(opts)
     GUI._statsSortCache.by[sortKey] = cache
   end
 
-  for _,k in ipairs(cache.keys or {}) do
-    local e = stats[k]
-    if e then
-      local name = (e.name) or k
-      local guild = (e.guild) or ""
-
-      local ok = true
-      if q and q ~= "" then
-        local nl = (name or ""):lower()
-        local gl = (guild or ""):lower()
-        ok = (nl:find(q, 1, true) ~= nil) or (gl:find(q, 1, true) ~= nil)
-      end
-
-      if ok then
+  -- Keep the sorted key array immutable. Only materialise the viewport.
+  local keys=cache.keys
+  if q~="" then
+    keys={}
+    for _,k in ipairs(cache.keys) do
+      local e=stats[k]
+      if e and (k:find(q,1,true) or (e.guild or ""):lower():find(q,1,true)) then keys[#keys+1]=k end
+    end
+  end
+  local function render(k)
+    local e=stats[k]
+    if not e then return end
+    local name,guild=e.name or k,e.guild or ""
         local classFile = _NormalizeClass(e.classFile) or _GuessClassFor(name, nil)
         local isKos = (kosPlayers and kosPlayers[k]) ~= nil
-        local isGuild = (guild ~= "") and hasGuild(guild)
+        local isGuild = (guild ~= "") and hasGuild(guild) and not DB:LookupHonor(name)
         local nameText = _ColorizeName(name, classFile)
         if util and util.AppendTags then
           nameText = util:AppendTags(nameText, isKos, isGuild)
@@ -725,6 +732,7 @@ local function BuildStats(opts)
           if isGuild then nameText = nameText .. " |cffffd000[Guild]|r" end
         end
 
+        nameText=KillOnSight_Util:ClassicTags(nameText,e.fullName or name,e.guid)
         local seenN = tonumber(e.seenCount or 0) or 0
         -- Some records exist from sightings/metadata refresh before an encounter resolves.
         -- Avoid confusing "0" in the list: if we've seen them at least once, show 1+.
@@ -732,7 +740,7 @@ local function BuildStats(opts)
           seenN = 1
         end
 
-        out[#out+1] = {
+        return {
           _key = k,
           _class = classFile,
           name = nameText,
@@ -742,11 +750,9 @@ local function BuildStats(opts)
           wins = tostring(e.wins or 0),
           loses = tostring(e.loses or 0),
         }
-      end
-    end
   end
-
-  return out
+  -- The list owns a lightweight view so filters never mutate cached keys.
+  return {keys=keys, render=render}
 end
 
 local function CreateDropdown(parent, values)
@@ -822,7 +828,7 @@ local function UpdateAddState()
   if txt ~= "" then
     exists = ((DB.HasPlayer and DB:HasPlayer(txt)) or (DB.LookupPlayer and DB:LookupPlayer(txt) ~= nil) or false)
   elseif (not (nameBox.HasFocus and nameBox:HasFocus())) and UnitExists("target") and UnitIsPlayer("target") then
-    local tName = UnitName("target")
+    local tName = KillOnSight_Identity:UnitPlayerName("target")
     if tName and tName ~= "" then
       exists = ((DB.HasPlayer and DB:HasPlayer(tName)) or (DB.LookupPlayer and DB:LookupPlayer(tName) ~= nil) or false)
     end
@@ -908,12 +914,18 @@ end
   end
 
   frame.ShowTab = function(self, id)
+    self.activeTab=id
+    for _,tab in ipairs(self.tabs) do tab:SetSelected(tab:GetID()==id) end
     -- Resize for certain tabs so they have room to breathe.
     if id == 4 then
       if not self._wasSize then
         self._wasSize = { self:GetWidth(), self:GetHeight() }
       end
       self:SetSize(STATS_W, STATS_H)
+    elseif id==7 then
+      if not self._wasSize then self._wasSize={DEFAULT_W,DEFAULT_H} end
+      self:SetSize(1060,620)
+      if not self.tabPanels[7] then self.tabPanels[7]=KillOnSight_Bounty:CreatePanel(self) end
     elseif id == 5 then
       if not self._wasSize then
         self._wasSize = { self:GetWidth(), self:GetHeight() }
@@ -943,7 +955,7 @@ end
 
     -- Hide logo on Options tab only
     if self.logo and self.logo.SetShown then
-      self.logo:SetShown(id ~= 5)
+      self.logo:SetShown(id ~= 5 and id~=7 and id~=8)
     elseif self.logo then
       if id == 5 then self.logo:Hide() else self.logo:Show() end
     end
@@ -956,6 +968,7 @@ end
     end
     if self.tabPanels[id] then
       self.tabPanels[id]:Show()
+      if self:IsShown() and id~=7 then GUI:RefreshAll() end
     end
   end
 
@@ -966,7 +979,7 @@ end
   local t5 = MakeTab(frame, 5, L.UI_OPTIONS)
 
   -- Tab layout: place tabs BELOW the frame (so they don't overlap the window content)
-  local tabs = {t1, t2, t3, t4, t5}
+  local tabs = {t1,t2,MakeTab(frame,6,L.UI_TAB_HONOR),t3,t4,MakeTab(frame,7,T("Bounty")),MakeTab(frame,8,"Alerts"),t5}
   frame.tabs = tabs
   frame:LayoutTabs()
 
@@ -1005,12 +1018,26 @@ local pPlayers = CreateFrame("Frame", nil, frame)
     {key="note", title=(L.UI_NOTES or "Notes"), width=60},
   })
   list:SetPoint("TOPLEFT", 0, -42)
-  list:SetPoint("BOTTOMRIGHT", 0, 0)
+  list:SetPoint("BOTTOMRIGHT", 0, 30)
+  local share=MakeButton(pPlayers,L.UI_SHARE,105,22)
+  share:SetPoint("BOTTOMLEFT",5,2)
+  share:SetScript("OnClick",function()
+    local e=DB:GetData().players[pPlayers._selected]
+    OpenShare("KOS",{e and (e.fullName or e.name)})
+  end)
+  local bounty=MakeButton(pPlayers,T("Place Bounty"),195,22)
+  bounty:SetPoint("BOTTOMRIGHT",-5,2)
+  pPlayers.bounty=bounty; pPlayers.share=share; bounty:Disable(); share:Disable()
+  bounty:SetScript("OnClick",function()
+    local e=DB:GetData().players[pPlayers._selected]
+    if e then KillOnSight_Bounty:Open(e.fullName or e.name) end
+  end)
 
   pPlayers._list = list
   pPlayers._selected = nil
   list.onSelect = function(k)
     pPlayers._selected = k
+    bounty:Enable(); share:Enable()
     local e = DB:GetData().players[k]
     if e and e.name then nameBox:SetText(e.name) end
   end
@@ -1018,7 +1045,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   addBtn:SetScript("OnClick", function()
     local name = (nameBox:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
   local classFile
-  local targetName = (UnitExists("target") and UnitIsPlayer("target")) and (UnitName("target")) or nil
+  local targetName = (UnitExists("target") and UnitIsPlayer("target")) and KillOnSight_Identity:UnitPlayerName("target") or nil
   local targetClass = (targetName and select(2, UnitClass("target"))) or nil
 
   -- If we are targeting the same player we're adding (or name is blank), prefer the target's class.
@@ -1041,7 +1068,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
     if name == "" then
       -- If nothing typed, add current target (player only)
       if UnitExists("target") and UnitIsPlayer("target") then
-        local tName = UnitName("target")
+        local tName = KillOnSight_Identity:UnitPlayerName("target")
         if tName and tName ~= "" then
           name = tName
           nameBox:SetText(name)
@@ -1084,6 +1111,70 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   end)
 
   -- guilds panel
+  -- Honor list: independent of KoS and guild lists.
+  local pHonor = CreateFrame("Frame", nil, frame)
+  pHonor:SetAllPoints(frame)
+  pHonor:SetPoint("TOPLEFT", 12, -42)
+  pHonor:SetPoint("BOTTOMRIGHT", -12, 12)
+  pHonor:Hide()
+  frame.tabPanels[6] = pHonor
+  local honorRemove = MakeButton(pHonor, L.UI_REMOVE, 80, 22)
+  honorRemove:SetPoint("TOPRIGHT", pHonor, "TOPRIGHT", -10, -10)
+  local honorShare = MakeButton(pHonor, L.UI_SHARE or "Share", 70, 22)
+  honorShare:SetPoint("RIGHT", honorRemove, "LEFT", -6, 0)
+  honorShare:Disable()
+  local honorAdd = MakeButton(pHonor, L.UI_ADD, 80, 22)
+  honorAdd:SetPoint("RIGHT", honorShare, "LEFT", -6, 0)
+  honorShare:SetScript("OnClick", function()
+    local key = pHonor._selected or (pHonor._list and pHonor._list.selectedKey)
+    local entry = key and (DB:GetData().honorPlayers or {})[key]
+    if entry and entry.name then OpenShare("HONOR", {entry.name}) end
+  end)
+  local honorLabel = pHonor:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  honorLabel:SetText(L.UI_NAME)
+  honorLabel:SetPoint("TOPLEFT", pHonor, "TOPLEFT", 90, -14)
+  local honorBox = MakeEditBox(pHonor, 170)
+  honorBox:SetPoint("TOPLEFT", pHonor, "TOPLEFT", 135, -10)
+  honorBox:SetWidth(170)
+  local honorList = CreateScrollList(pHonor, {
+    {key="name", title=L.UI_NAME, width=270},
+    {key="type", title=L.UI_TYPE, width=100},
+    {key="lastSeen", title=L.UI_LAST_SEEN, width=170},
+    {key="note", title=(L.UI_NOTES or "Notes"), width=60},
+  })
+  honorList:SetPoint("TOPLEFT", 0, -42)
+  honorList:SetPoint("BOTTOMRIGHT", 0, 0)
+  pHonor._list = honorList
+  honorList.onSelect = function(key)
+    pHonor._selected = key
+    honorShare:Enable()
+    local entry = (DB:GetData().honorPlayers or {})[key]
+    if entry then honorBox:SetText(entry.name) end
+  end
+  honorAdd:SetScript("OnClick", function()
+    local name = (honorBox:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local class
+    if name == "" and _G.KillOnSight_Util:ReadPublic(UnitExists,"target")==true and _G.KillOnSight_Util:ReadPublic(UnitIsPlayer,"target")==true and _G.KillOnSight_Util:ReadPublic(UnitIsEnemy,"player","target")==true then
+      local util = _G.KillOnSight_Util
+      name = (util and util.UnitPlayerName and util:UnitPlayerName("target")) or ""
+      class = select(2, UnitClass("target"))
+    end
+    if name == "" then return end
+    DB:AddHonor(name, class)
+    honorBox:SetText("")
+    GUI:RefreshAll()
+  end)
+  honorRemove:SetScript("OnClick", function()
+    local key = pHonor._selected or honorList.selectedKey
+    local entry = key and (DB:GetData().honorPlayers or {})[key]
+    DB:RemoveHonor(entry and entry.name or honorBox:GetText())
+    pHonor._selected = nil
+    honorList.selectedKey = nil
+    honorShare:Disable()
+    honorBox:SetText("")
+    GUI:RefreshAll()
+  end)
+
   local pGuilds = CreateFrame("Frame", nil, frame)
   pGuilds:SetAllPoints(frame)
   pGuilds:SetPoint("TOPLEFT", 12, -42)
@@ -1111,13 +1202,20 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   -- no reason box in UI
 
   local gList = CreateScrollList(pGuilds, {
-    {key="guild", title=L.UI_GUILD, width=220},
+    {key="guild", title=L.UI_GUILD, width=190},
     {key="type", title=L.UI_TYPE, width=90},
         {key="lastSeen", title=L.UI_LAST_SEEN, width=130},
-    {key="zone", title=L.UI_ZONE, width=150},
+    {key="zone", title=L.UI_ZONE, width=120},
+    {key="note",title=L.UI_NOTES,width=60},
   })
   gList:SetPoint("TOPLEFT", 0, -42)
-  gList:SetPoint("BOTTOMRIGHT", 0, 0)
+  gList:SetPoint("BOTTOMRIGHT", 0, 30)
+  local gs=MakeButton(pGuilds,L.UI_SHARE,105,22)
+  gs:SetPoint("BOTTOMLEFT",5,2)
+  gs:SetScript("OnClick",function()
+    local e=DB:GetData().guilds[pGuilds._selected]
+    OpenShare("GUILD",{e and e.guild})
+  end)
   pGuilds._list = gList
   pGuilds._selected = nil
   gList.onSelect = function(k)
@@ -1391,6 +1489,16 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   local btnRem = MakeButton(dPane, (L.UI_REMOVE_KOS or "Remove KoS"), 170, 22)
   btnRem:SetPoint("BOTTOM", dPane, "BOTTOM", 0, 18)
 
+  local function statsAction(text,y,action)
+    local b=MakeButton(dPane,text,170,22); b:SetPoint("BOTTOM",dPane,"BOTTOM",0,y)
+    b:SetScript("OnClick",function()
+      local e=(DB:GetData().statsPlayers or {})[pStats._selected]
+      if e then action(e.fullName or e.name,e) end
+    end)
+  end
+  statsAction(L.UI_SHARE,70,function(n) OpenShare("STATS",{n}) end)
+  statsAction(T("Place Bounty"),96,function(n) KillOnSight_Bounty:Open(n) end)
+  statsAction(L.UI_ADD_HONOR,122,function(n,e) DB:AddHonor(n,e.classFile); GUI:RefreshAll() end)
   -- Forward-declared so the Add/Remove buttons can force a list refresh.
   local RefreshStatsList
 
@@ -1448,8 +1556,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
           KillOnSight_Nearby:Refresh()
         end
         if GUI and GUI.RefreshAll then GUI:RefreshAll() end
-        if RefreshStatsList then RefreshStatsList() end
-        RefreshDetail(keyLower)
+
       end
     end)
 
@@ -1460,8 +1567,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
           KillOnSight_Nearby:Refresh()
         end
         if GUI and GUI.RefreshAll then GUI:RefreshAll() end
-        if RefreshStatsList then RefreshStatsList() end
-        RefreshDetail(keyLower)
+
       end
     end)
   end
@@ -1511,7 +1617,6 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   end)
 
   pStats._Refresh = RefreshStatsList
-  RefreshStatsList()
 
   -- options panel
   local pOpt = CreateFrame("Frame", nil, frame)
@@ -1670,7 +1775,7 @@ anchorOffset = -18
 -- Clamp Nearby detection range to a more Classic-feel distance on Classic expansions
 -- (TBC 2.5.5+ through MoP 5.5.3). Enabled by default on those clients.
 local toc = select(4, GetBuildInfo())
-local clampSupported = (type(toc) == "number") and (toc >= 20505) and (toc <= 50503)
+local clampSupported = (type(toc) == "number") and (toc >= 20505) and (toc <= 50504)
 if clampSupported then
   local cRangeClamp = MakeCheck(opt, L.UI_NEARBY_RANGE_CLAMP or "Clamp Nearby detection range (Classic feel)")
   cRangeClamp:SetPoint("TOPLEFT", cGoblinTowns, "BOTTOMLEFT", 0, -10)
@@ -1960,6 +2065,7 @@ end)
 
 
 
+  GUI:CreateClassicAlerts(frame)
   frame:ShowTab(1)
 
   -- store references for refresh
@@ -1970,25 +2076,96 @@ end)
   frame._statsPanel = pStats
 end
 
+function GUI:CreateClassicAlerts(parent)
+  local p=CreateFrame("Frame",nil,parent)
+  parent.tabPanels[8]=p; p:SetPoint("TOPLEFT",28,-54); p:SetPoint("BOTTOMRIGHT",-28,20)
+  local function label(text,y)
+    local l=p:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
+    l:SetPoint("TOPLEFT",0,y); l:SetText(text)
+  end
+  local function toggle(text,key,y,default)
+    local b=CreateFrame("CheckButton",nil,p,"UICheckButtonTemplate")
+    b:SetPoint("TOPLEFT",0,y)
+    local l=b:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+    l:SetPoint("LEFT",b,"RIGHT",3,0); l:SetText(text)
+    b:SetScript("OnShow",function()
+      local v=DB:GetProfile()[key]; if v==nil then v=default end; b:SetChecked(v)
+    end)
+    b:SetScript("OnClick",function() DB:GetProfile()[key]=not not b:GetChecked() end)
+  end
+  label("Open-world alerts",0)
+  toggle(L.UI_TARGETED_ALERT,"targetedAlert",-28,true)
+  toggle("Play a sound when targeted","targetedAlertSound",-60,true)
+  toggle("Show Sap, Polymorph and Banish warnings","controlAlerts",-100,true)
+  toggle("Announce active control in /say on the next keypress","controlSay",-132,false)
+  label("Target sound",-185)
+  local tones={"high-threat","radar","siren","pulse","chime","nearby"}
+  local b=MakeButton(p,"",215,24); b:SetPoint("TOPLEFT",0,-214)
+  local function update() b:SetText((DB:GetProfile().targetedSoundChoice or tones[1]).."  >") end
+  b:SetScript("OnShow",update)
+  b:SetScript("OnClick",function()
+    local prof=DB:GetProfile()
+    for i,v in ipairs(tones) do if v==(prof.targetedSoundChoice or tones[1]) then prof.targetedSoundChoice=tones[i%#tones+1]; break end end
+    update(); KillOnSight_AlertAudio:Play("targeted")
+  end)
+  local slider=CreateFrame("Slider","KillOnSight_ClassicAlertVolume",p,"OptionsSliderTemplate")
+  slider:SetSize(260,18); slider:SetPoint("TOPLEFT",4,-284); slider:SetMinMaxValues(0,100); slider:SetValueStep(10)
+  local value=p:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+  value:SetPoint("LEFT",slider,"RIGHT",25,0)
+  slider:SetScript("OnValueChanged",function(_,v)
+    v=math.floor(v/10+.5)*10; DB:GetProfile().alertVolume=v; value:SetText("Alert volume  "..v.."%")
+  end)
+  slider:SetScript("OnShow",function() slider:SetValue(DB:GetProfile().alertVolume or 100) end)
+  local hint=p:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+  hint:SetPoint("TOPLEFT",0,-335)
+  hint:SetText("Settings profile: "..DB.profileName.."    /kos profile list    /kos profile copy <name>")
+end
+function GUI:IsOpen() return frame and frame:IsShown() end
+-- Rapid combat changes only invalidate the tab that displays them.
+-- User selections remain synchronous. A tab change refreshes from the database.
+function GUI:QueueDetectionRefresh(tab)
+  if not self:IsOpen() or frame.activeTab~=tab or self.pendingTab==tab then return end
+  local ticket={}
+  self.pendingTab,self.refreshTicket=tab,ticket
+  C_Timer.After(tab==4 and 1 or 0.25,function()
+    if self.refreshTicket~=ticket then return end
+    self.pendingTab,self.refreshTicket=nil,nil
+    if self:IsOpen() and frame.activeTab==tab then self:RefreshAll() end
+  end)
+end
+function GUI:RefreshBountyTags()
+  if self:IsOpen() and frame.activeTab==4 then self:RefreshAll() end
+end
 function GUI:RefreshAll()
-  if not frame then return end
-  if frame._playersPanel and frame._playersPanel._list then
-    frame._playersPanel._list:SetData(BuildPlayers())
+  if not self:IsOpen() then return end
+  local id=frame.activeTab
+  local panel=frame.tabPanels[id]
+  if not panel then return end
+  if id==1 then
+    local selected=DB:GetData().players[panel._selected]~=nil
+    panel.bounty:SetEnabled(selected); panel.share:SetEnabled(selected)
+    if not selected then panel._selected=nil; panel._list.selectedKey=nil end
+    panel._list:SetData(BuildPlayers())
+  elseif id==2 then panel._list:SetData(BuildGuilds())
+  elseif id==3 then panel._list:SetData(BuildLastAttackers()); panel:_UpdateButtons()
+  elseif id==4 then panel:_Refresh()
+  elseif id==6 then
+    local rows={}
+    for k,e in pairs(DB:GetData().honorPlayers or {}) do
+      rows[#rows+1]={_key=k,_kind="honor",_nameRaw=e.name,_reason=e.reason,_class=e.class,name=_ColorizeName(e.name,e.class),type=L.UI_TAB_HONOR,lastSeen=FormatTime(e.lastSeenAt),note=""}
+    end
+    table.sort(rows,function(a,b) return a._key<b._key end)
+    panel._list:SetData(rows)
   end
-  if frame._guildsPanel and frame._guildsPanel._list then
-    frame._guildsPanel._list:SetData(BuildGuilds())
-  end
-  if frame._seenPanel and frame._seenPanel._list then
-    frame._seenPanel._list:SetData(BuildLastSeen())
-  end
-  if frame._attackersPanel and frame._attackersPanel._list then
-    frame._attackersPanel._list:SetData(BuildLastAttackers())
-    if frame._attackersPanel._UpdateButtons then frame._attackersPanel:_UpdateButtons() end
-  end
-  if frame._statsPanel and frame._statsPanel._list then
-    frame._statsPanel._list:SetData(BuildStats())
-    if frame._statsPanel._Refresh then frame._statsPanel:_Refresh() end
-  end
+end
+function GUI:OpenHonor() self:Create(); frame:Show(); frame:ShowTab(6) end
+function GUI:OpenAlerts() self:Create(); frame:Show(); frame:ShowTab(8) end
+function GUI:OpenBounty(name,revenge)
+  if KillOnSight_Util:IsCombatBlocked() then return end
+  self:Create(); frame:Show(); frame:ShowTab(7)
+  local p=frame.tabPanels[7]
+  p.mode=revenge and "Revenge" or "Board"; p.offset=0; p.selected=nil; p.sort=revenge and "at" or "points"; p:Refresh()
+  if name then p:PostDialog(KillOnSight_Identity:Qualify(name)) end
 end
 
 function GUI:Show()

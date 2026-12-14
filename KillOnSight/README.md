@@ -1,4 +1,8 @@
-# Kill on Sight (KoS)
+# KillOnSight Classic • 4.0.0
+
+See [CLASSIC-TEST.md](CLASSIC-TEST.md) for backup, install, commands and testing.
+
+This build adds the guild Bounty Board, personal Revenge, Honor exceptions, single-entry sharing, targeting and control alerts, sound levels, settings profiles and peer version checks. Run `/kos whatsnew` to reopen the login summary.
 
 **Author:** Milestorme
 
@@ -61,17 +65,6 @@ KillOnSight can import KoS entries from **Spy** if Spy has been enabled at least
 - `/kos list` — List current entries
 - `/kos sync` — Trigger a sync
 - `/kos importspy` — Import KoS entries from Spy
-
-## Installation
-
-1. Download the addon [Curseforge](https://www.curseforge.com/wow/addons/kill-on-sight).
-2. Extract into your WoW AddOns folder:
-   - Retail: `World of Warcraft/_retail_/Interface/AddOns/`
-   - Classic-era variants: <br>`World of Warcraft/_classic_/Interface/AddOns/` <br>
-                           `World of Warcraft/_classic_era_/Interface/AddOns/`<br>
-                           `World of Warcraft/_anniversary_/Interface/AddOns/` <br>
-3. Ensure the folder is **exactly**: `Interface/AddOns/KillOnSight/`
-4. Restart WoW (or `/reload`).
 
 ## Localization
 

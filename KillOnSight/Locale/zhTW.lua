@@ -158,3 +158,32 @@ L.UI_NEARBY_BG_DARKNESS = "附近視窗背景深色度"
 -- Battleground options
 L.UI_BATTLEGROUNDS = "戰場"
 L.UI_BG_MUTE_SOUNDS = "在戰場中靜音所有提示音"
+
+L.UI_WHATS_NEW_TITLE = "KillOnSight %s 更新內容"
+L.UI_SHARE = "分享"
+L.UI_SHARE_DIALOG_TITLE = "分享選取的項目"
+L.UI_SHARE_COPY_HINT = "按 Ctrl+C 複製此訊息，貼到聊天視窗後按 Enter。"
+L.UI_SHARE_IMPORT = "匯入"
+L.UI_SHARE_CANCEL = "取消"
+L.UI_SHARE_IMPORT_KOS_TITLE = "匯入 KoS 目標？"
+L.UI_SHARE_IMPORT_GUILD_TITLE = "匯入 Guild KoS？"
+L.UI_SHARE_IMPORT_HONOR_TITLE = "匯入榮譽名單項目？"
+L.UI_SHARE_REVIEW_KOS = "請確認此名稱。匯入後會加入你的 KoS 名單。"
+L.UI_SHARE_REVIEW_GUILD = "請確認此公會。匯入後會加入你的 Guild KoS 名單。"
+L.UI_SHARE_REVIEW_HONOR = "請確認此名稱。匯入後會加入你的榮譽名單。"
+L.UI_SHARE_SELECT_ONE = "請選取一個項目來分享。"
+L.UI_SHARE_IMPORTED = "已匯入 %d 個新項目。"
+L.UI_SHARE_TARGET_LABEL = "分享 KoS 目標"
+L.UI_SHARE_GUILD_LABEL = "分享 KoS 公會"
+L.UI_SHARE_HONOR_LABEL = "分享榮譽名單"
+L.UI_TARGETED_ALERTS_HEADING = "被敵方鎖定提醒"
+L.UI_TAB_HONOR = "榮譽"
+L.UI_ADD_HONOR = "加入榮譽名單"
+L.UI_REMOVE_HONOR = "從榮譽名單移除"
+L.UI_TARGETED_ALERT = "敵方玩家正在鎖定你"
+L.UI_TARGETED_WARNING = "敵方玩家正在鎖定你：%s"
+
+L.MSG_NEWER_VERSION = '偵測到較新的 KillOnSight 版本：%s'
+L.MSG_CURRENT_VERSION = '目前版本：%s'
+L.MSG_UPDATE_HINT = '請透過你慣用的插件下載管道更新。'
+L.MSG_VERSION = 'KillOnSight 版本：%s'

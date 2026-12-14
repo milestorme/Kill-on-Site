@@ -32,6 +32,97 @@ local ADDON_NAME = ...
 local L = KillOnSight_L
 
 local Core = CreateFrame("Frame")
+local I,U,B,A=KillOnSight_Identity,KillOnSight_Util,KillOnSight_Bounty,KillOnSight_ClassicAlerts
+local T=KillOnSight_BountyText
+local D=KillOnSight_Detector
+local pendingBlows,credited={},{}
+KillOnSight_WhatsNew={version="4.0.0",body=[[Classic detection rebuild
+
+• Combat log events, nameplates, targets and mouseovers share one record per enemy. Routine updates run in batches during crowded fights.
+
+• Stats credits killing blows once. Attackers still lists other enemies who hit you.
+
+• Open /kos bounty for guild offers, claims and rankings. Track personal rivals with /kos revenge, even without a guild.
+
+• Use /kos alerts to choose targeting sounds or turn on open-world /say callouts for Sap, Polymorph and Banish.
+
+• Add exceptions to Guild KoS with /kos honor. Share individual entries without including private notes.
+
+• Use /kos profile list to view your settings profiles.]]}
+local function ShowWhatsNewOnce(force)
+  local db = _G.KillOnSight_DB
+  if not db or not db.realmDB or not CreateFrame or not UIParent then return end
+
+  local getMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local version = getMetadata and getMetadata(ADDON_NAME, "Version")
+  if not version or version == "" then return end
+
+  local saved = db.realmDB
+  if not force and saved.whatsNewSeenVersionClassicPipelineTest == version then return end
+
+  local title = string.format(L.UI_WHATS_NEW_TITLE, version)
+  local changelog = _G.KillOnSight_WhatsNew
+  if not changelog or changelog.version ~= version or not changelog.body then return end
+  local body = changelog.body
+
+  local dialog = _G.KillOnSight_WhatsNewFrame
+  if not dialog then
+    dialog = CreateFrame("Frame", "KillOnSight_WhatsNewFrame", UIParent, "BackdropTemplate")
+    dialog:Hide()
+    dialog:SetSize(570, 420)
+    dialog:SetPoint("CENTER")
+    dialog:SetFrameStrata("DIALOG")
+    dialog:SetClampedToScreen(true)
+    dialog:SetMovable(true)
+    dialog:EnableMouse(true)
+    if dialog.SetBackdrop then
+      dialog:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 32,
+        insets = { left = 8, right = 8, top = 8, bottom = 8 },
+      })
+    end
+
+    local titleBar = CreateFrame("Frame", nil, dialog)
+    titleBar:SetPoint("TOPLEFT", 12, -8)
+    titleBar:SetPoint("TOPRIGHT", -12, -8)
+    titleBar:SetHeight(38)
+    titleBar:EnableMouse(true)
+    titleBar:RegisterForDrag("LeftButton")
+    titleBar:SetScript("OnDragStart", function() dialog:StartMoving() end)
+    titleBar:SetScript("OnDragStop", function() dialog:StopMovingOrSizing() end)
+
+    dialog.title = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    dialog.title:SetPoint("CENTER")
+
+    dialog.scroll = CreateFrame("ScrollFrame", nil, dialog, "UIPanelScrollFrameTemplate")
+    dialog.scroll:SetPoint("TOPLEFT", 22, -54)
+    dialog.scroll:SetPoint("BOTTOMRIGHT", -38, 52)
+    dialog.content = CreateFrame("Frame", nil, dialog.scroll)
+    dialog.content:SetWidth(486)
+    dialog.scroll:SetScrollChild(dialog.content)
+    dialog.body = dialog.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    dialog.body:SetPoint("TOPLEFT", 8, -6)
+    dialog.body:SetWidth(462)
+    dialog.body:SetJustifyH("LEFT")
+    dialog.body:SetJustifyV("TOP")
+
+    dialog.close = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+    dialog.close:SetSize(120, 24)
+    dialog.close:SetPoint("BOTTOM", 0, 16)
+    dialog.close:SetText(L.UI_CLOSE)
+    dialog.close:SetScript("OnClick", function() dialog:Hide() end)
+  end
+
+  dialog.title:SetText(title)
+  dialog.body:SetText(body)
+  dialog.content:SetHeight(math.max(dialog.body:GetStringHeight() + 14, dialog.scroll:GetHeight()))
+  dialog:Show()
+  -- Save at display time: relogs and /reload won't repeat this version's notice.
+  saved.whatsNewSeenVersionClassicPipelineTest = version
+end
+
 
 
 
@@ -41,7 +132,7 @@ local band = (bit and bit.band) or (bit32 and bit32.band)
 
 local function GetDB()       return _G.KillOnSight_DB       end
 local function GetDetector() return _G.KillOnSight_Detector end
-local function GetActivity() return _G.KillOnSight_Activity end
+
 local function GetSync()     return _G.KillOnSight_Sync     end
 local function GetGUI()      return _G.KillOnSight_GUI      end
 local function GetMinimap()  return _G.KillOnSight_Minimap  end
@@ -49,109 +140,110 @@ local function GetNotifier() return _G.KillOnSight_Notifier end
 local function GetNearby()   return _G.KillOnSight_Nearby   end
 
 local LocaleSanityCheck   -- forward (assigned at bottom)
-local IsGroupOrSelfByName -- forward (used in TouchEncounter before its definition)
 
--- -------------------------------------------------------
--- Encounter tracking (Spy-style)
---
--- We treat Stats "seenCount" as *encounters*, not raw detection spam.
--- An encounter starts when we detect a hostile player (nameplate/target/mouseover/combatlog)
--- and resolves on win/loss or a timeout (flee/disengage).
--- -------------------------------------------------------
 
-local ENCOUNTER_TIMEOUT = 60 -- seconds since last touch to count as one encounter
 local encounterTicker
-local activeEncounters = {} -- [guid] = { nameLower, name, lastTouchAt }
-
-local function CleanName(n)
-  if not n or n == "" then return nil end
-  return (n:match("^[^-]+") or n)
-end
-
-local function TouchEncounter(guid, name, classFile, guild)
-  if not guid or guid == "" then return end
-  local DB = GetDB()
-  if not DB then return end
-  local cn = CleanName(name)
-  if not cn then return end
-  if IsGroupOrSelfByName(cn) then return end
-
-  local now = time()
-  local key = cn:lower()
-
-  -- Ensure stats record exists and keep metadata fresh, but do NOT increment seenCount here.
-  if DB.NoteEnemySeen then
-    DB:NoteEnemySeen(cn, classFile, guild, guid)
-  end
-
-  local e = activeEncounters[guid]
-  if not e then
-    activeEncounters[guid] = { nameLower = key, name = cn, lastTouchAt = now }
-  else
-    e.lastTouchAt = now
-    e.nameLower = e.nameLower or key
-    e.name = e.name or cn
-  end
-end
-
--- Debounced GUI refresh (safe to call from anywhere).
--- Single implementation: 0.2s delay, guards against concurrent calls.
-local _pendingGUIRefresh = false
-local function _ScheduleGUIRefresh()
-  if _pendingGUIRefresh then return end
-  _pendingGUIRefresh = true
-  C_Timer.After(0.2, function()
-    _pendingGUIRefresh = false
-    local GUI = GetGUI()
-    if GUI and GUI.RefreshAll then
-      GUI:RefreshAll()
-    end
-  end)
-end
-
-local function ResolveEncounter(guid)
-  local DB = GetDB()
-  if not DB then return end
-  local e = guid and activeEncounters[guid]
-  if not e then return end
-
-  -- Count exactly one encounter.
-  if DB.StatsAddSeenEncounter then
-    DB:StatsAddSeenEncounter(e.name or e.nameLower or "")
-  end
-  activeEncounters[guid] = nil
-end
-
 local function StartEncounterTicker()
   if encounterTicker then return end
   if not C_Timer or not C_Timer.NewTicker then return end
   encounterTicker = C_Timer.NewTicker(5, function()
     local DB = GetDB()
     if not DB then return end
-    local now = time()
-    for guid, e in pairs(activeEncounters) do
-      if e and e.lastTouchAt and (now - e.lastTouchAt) >= ENCOUNTER_TIMEOUT then
-        if DB.StatsAddSeenEncounter then
-          DB:StatsAddSeenEncounter(e.name or e.nameLower or "")
-        end
-        activeEncounters[guid] = nil
-      end
-    end
+    local tick=GetTime()
+    A:Prune(tick)
+    for k,v in pairs(pendingBlows) do if tick-v.at>3 then pendingBlows[k]=nil end end
+    for k,v in pairs(credited) do if tick-v>3 then credited[k]=nil end end
+    D:Prune(tick)
   end)
 end
 
--- Expose a safe method for other modules (Detector) to touch encounters.
-function Core:TouchEncounter(guid, name, classFile, guild)
-  TouchEncounter(guid, name, classFile, guild)
-end
-
--- Expose a safe, debounced GUI refresh hook for other modules.
-function Core:_ScheduleGUIRefresh()
-  _ScheduleGUIRefresh()
+function Core:ResetEncounters()
+  pendingBlows,credited={},{}
+  D:Reset(false)
 end
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cff00d0ff"..L.ADDON_PREFIX..":|r "..msg)
+end
+
+local VERSION_PREFIX = "KOS_VERSION"
+local getAddonMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+local ADDON_VERSION = tostring((getAddonMetadata and getAddonMetadata(ADDON_NAME, "Version")) or "0")
+local sentVersionThisGroup = false
+local sentVersionToGuild = nil
+
+local function VersionParts(version)
+  if type(version) ~= "string" or not version:match("^%d+%.%d+%.?%d*$") then return nil end
+  local parts = {}
+  for part in version:gmatch("%d+") do
+    parts[#parts + 1] = tonumber(part) or 0
+  end
+  return parts
+end
+
+local function IsNewerVersion(remoteVersion)
+  local remoteParts = VersionParts(tostring(remoteVersion or ""))
+  local localParts = VersionParts(ADDON_VERSION)
+  if not remoteParts or not localParts then return false end
+  for i = 1, math.max(#remoteParts, #localParts) do
+    local remotePart, localPart = remoteParts[i] or 0, localParts[i] or 0
+    if remotePart ~= localPart then return remotePart > localPart end
+  end
+  return false
+end
+
+local registerAddonMessagePrefix = (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
+local sendAddonMessage = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
+if type(registerAddonMessagePrefix) == "function" then
+  pcall(registerAddonMessagePrefix, VERSION_PREFIX)
+end
+
+local function AnnounceVersionToGuild()
+  if U:IsDisabledInstance() or U:IsCombatBlocked() then return end
+  local guildName = U:ReadPublic(GetGuildInfo,"player")
+  if not guildName then
+    sentVersionToGuild = nil
+    return
+  end
+  if sentVersionToGuild == guildName or type(sendAddonMessage) ~= "function" then return end
+  local ok,result=pcall(sendAddonMessage,VERSION_PREFIX,ADDON_VERSION,"GUILD")
+  if ok and U:PublicValue(result)~=false then sentVersionToGuild=guildName end
+end
+
+local function AnnounceVersionToGroup()
+  if U:IsDisabledInstance() or U:IsCombatBlocked() then return end
+  local raid=U:ReadPublic(IsInRaid)
+  local grouped = raid==true or U:ReadPublic(IsInGroup)==true
+  if not grouped then
+    sentVersionThisGroup = false
+    return
+  end
+  if sentVersionThisGroup or type(sendAddonMessage) ~= "function" then return end
+  local ok,result=pcall(sendAddonMessage,VERSION_PREFIX,ADDON_VERSION,raid==true and "RAID" or "PARTY")
+  if ok and U:PublicValue(result)~=false then sentVersionThisGroup=true end
+end
+
+local function AnnounceVersion()
+  AnnounceVersionToGuild()
+  AnnounceVersionToGroup()
+end
+
+local function CheckPeerVersion(remoteVersion)
+  remoteVersion = tostring(remoteVersion or "")
+  if not IsNewerVersion(remoteVersion) then return end
+  local db = _G.KillOnSight_DB
+  local saved = db and db.realmDB
+  if not saved then return end
+  saved.newerVersionsSeen = saved.newerVersionsSeen or {}
+  if saved.newerVersionsSeen[remoteVersion] then return end
+  saved.newerVersionsSeen[remoteVersion] = true
+  Print(string.format(L.MSG_NEWER_VERSION, remoteVersion))
+  Print(string.format(L.MSG_CURRENT_VERSION, ADDON_VERSION))
+  Print(L.MSG_UPDATE_HINT)
+end
+
+local function ShowAddonVersion()
+  Print(string.format(L.MSG_VERSION, ADDON_VERSION))
 end
 
 local nearbyTicker
@@ -164,14 +256,7 @@ local function StartNearbyNameplateScan()
     if not Detector then return end
     local Nearby = GetNearby()
     if Nearby and Nearby.IsShown and (not Nearby:IsShown()) then return end
-    local plates = C_NamePlate.GetNamePlates(false)
-    if not plates then return end
-    for _, plate in ipairs(plates) do
-      local unit = plate and plate.namePlateUnitToken
-      if unit then
-        Detector:CheckUnit(unit)
-      end
-    end
+    Detector:ScanPlates(C_NamePlate.GetNamePlates(false))
   end)
 end
 
@@ -182,6 +267,7 @@ local function SplitFirst(s)
 end
 
 local function Help()
+  Print("/kos bounty | revenge | honor | alerts | profile | version | whatsnew | perf")
   Print(L.CMD_HELP)
   Print("Pruning policy (Stats): /kos statsprune on|off|maxdays N|maxentries N|now")
   Print("Tip: /kos statsprune   (with no args) prints current status")
@@ -193,7 +279,7 @@ local function EnsureName(rest)
   if not name or name == "" then
     local unit = "target"
     if UnitExists(unit) and UnitIsPlayer(unit) then
-      name = UnitName(unit)
+      name = I:UnitPlayerName(unit)
     end
   end
   return name
@@ -286,6 +372,23 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
   local cmd, rest = SplitFirst(msg or "")
   cmd = (cmd or ""):lower()
 
+  if cmd == "bounty" or cmd == "bounties" then
+    local B=_G.KillOnSight_Bounty
+    if B then
+      if rest=="test" then B:SelfTest()
+      elseif rest=="sync" then B:ManualSync()
+      elseif rest=="status" then B:Print(T("%s; roster ready: %s; queued: %d; registered: %s; send error: %s"):format(tostring(B.scope),tostring(not not B:Ready()),#B.queue,tostring(B.registered),tostring(B.lastSendError or "none")))
+      else B:Open() end
+    end
+    return
+  end
+  if cmd == "whatsnew" then return ShowWhatsNewOnce(true) end
+  if cmd == "perf" then local B=_G.KillOnSight_Bounty; if B then B:PerformanceCommand(rest) end; return end
+  if cmd == "version" or cmd == "ver" then return ShowAddonVersion() end
+  if cmd=="profile" then return Print(GetDB():ProfileCommand(rest)) end
+  if cmd=="alerts" then return GetGUI():OpenAlerts() end
+  if cmd=="revenge" then return GetGUI():OpenBounty(nil,true) end
+  if cmd=="honor" then return GetGUI():OpenHonor() end
   if cmd == "" or cmd == "show" then
     local GUI = GetGUI()
     if GUI then GUI:Toggle() end
@@ -352,216 +455,13 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
   Help()
 end
 
-local clSeenAt    = {}  -- [nameLower] = GetTime()
-local clNotifyAt  = {}  -- [key] = GetTime()
-local clCleanupAt = 0
-local CL_CLEANUP_INTERVAL = 600  -- seconds
-local CL_CACHE_TTL         = 900  -- seconds (must be >= max notify cooldown)
-
--- PvP outcome tracking (Spy-style):
--- - If YOU damage an enemy and they die within 60s => +1 win for that enemy
--- - If an enemy damages YOU and you die within 60s => +1 loss for that enemy
--- These timers are in-memory only; resulting counters are stored in SavedVariables.
-local pvpOutgoing = {} -- [enemyGUID] = { t=GetTime(), nameLower="foo", name="Foo" }
-local pvpIncoming = {} -- [enemyGUID] = { t=GetTime(), nameLower="foo", name="Foo" }
-local PVP_WINDOW  = 60
-
-local function CleanupCLCaches(now)
-  if (now - (clCleanupAt or 0)) < CL_CLEANUP_INTERVAL then return end
-  clCleanupAt = now
-  for k, t in pairs(clNotifyAt) do
-    if (not t) or (now - t) > CL_CACHE_TTL then clNotifyAt[k] = nil end
-  end
-  for k, t in pairs(clSeenAt) do
-    if (not t) or (now - t) > 10.0 then clSeenAt[k] = nil end
-  end
-  -- PvP timer cleanup (prevents unbounded growth in long sessions)
-  for guid, e in pairs(pvpOutgoing) do
-    if not e or not e.t or (now - e.t) > PVP_WINDOW then pvpOutgoing[guid] = nil end
-  end
-  for guid, e in pairs(pvpIncoming) do
-    if not e or not e.t or (now - e.t) > PVP_WINDOW then pvpIncoming[guid] = nil end
-  end
-end
-
--- Guild resolve cache (prevents expensive ResolveGuildForGuid scans on every CLEU tick)
-local guildCache = {}  -- [guid] = { guild="name", t=time(), lastTry=time() }
-local GUILD_CACHE_TTL            = 60  -- seconds to keep a resolved guild
-local GUILD_RESOLVE_TRY_COOLDOWN = 10  -- seconds between expensive resolve attempts per GUID
-
-local function GetCachedGuild(guid, now)
-  local e = guid and guildCache[guid]
-  if not e then return nil end
-  if (now - (e.t or 0)) > GUILD_CACHE_TTL then
-    guildCache[guid] = nil
-    return nil
-  end
-  return e.guild
-end
-
-local function NoteResolveTry(guid, now)
-  if not guid then return end
-  local e = guildCache[guid] or {}
-  e.lastTry = now
-  guildCache[guid] = e
-end
-
-local function CanTryResolveGuild(guid, now)
-  if not guid then return false end
-  local e = guildCache[guid]
-  if not e or not e.lastTry then return true end
-  return (now - e.lastTry) >= GUILD_RESOLVE_TRY_COOLDOWN
-end
-
-local function SetCachedGuild(guid, guild, now)
-  if not guid or not guild or guild == "" then return end
-  guildCache[guid] = { guild = guild, t = now }
-end
-
-local function IsFlagPlayer(flags)
-  if not band then return false end
-  return band(flags or 0, COMBATLOG_OBJECT_TYPE_PLAYER) ~= 0
-end
-
-local function IsFlagHostileSpy(flags)
-  -- Only treat units as hostile if the HOSTILE reaction bit is set.
-  -- Avoids same-faction/friendly entries from certain combat log flag combinations.
-  if not band or not COMBATLOG_OBJECT_REACTION_HOSTILE then return false end
-  local f = flags or 0
-  return band(f, COMBATLOG_OBJECT_REACTION_HOSTILE) == COMBATLOG_OBJECT_REACTION_HOSTILE
-end
-
--- Reuses module-level CleanName; avoids a duplicate inner Clean() function.
-local function ResolveGuildForGuid(name, guid)
-  local cleanName = CleanName(name)
-  local function GuildFromUnit(unit)
-    if not unit or not UnitExists or not UnitExists(unit) then return nil end
-    if guid and UnitGUID and UnitGUID(unit) ~= guid then return nil end
-    if (not guid) and cleanName and UnitName then
-      local un = UnitName(unit)
-      if not un or CleanName(un) ~= cleanName then return nil end
-    end
-    local g = GetGuildInfo and GetGuildInfo(unit)
-    if g and g ~= "" then return g end
-    return nil
-  end
-  -- Quick checks
-  local g = GuildFromUnit("target") or GuildFromUnit("mouseover") or GuildFromUnit("focus")
-  if g then return g end
-  -- Nameplates (most reliable for enemies)
-  if C_NamePlate and C_NamePlate.GetNamePlates then
-    local plates = C_NamePlate.GetNamePlates()
-    if plates then
-      for i = 1, #plates do
-        local unit = plates[i] and plates[i].namePlateUnitToken
-        g = GuildFromUnit(unit)
-        if g then return g end
-      end
-    end
-  end
-  -- Party/Raid (for same-faction situations)
-  if IsInGroup and IsInGroup() then
-    if IsInRaid and IsInRaid() then
-      local n = GetNumGroupMembers and GetNumGroupMembers() or 0
-      for i = 1, n do
-        g = GuildFromUnit("raid"..i)
-        if g then return g end
-      end
-    else
-      for i = 1, 4 do
-        g = GuildFromUnit("party"..i)
-        if g then return g end
-      end
-    end
-  end
-  return nil
-end
-
--- Deferred guild resolution: guild data is often unavailable from combat log alone.
--- Retries periodically and enriches Attackers/Stats entries when guild becomes available.
-local guildResolveTicker
-local function ResolvePendingGuilds()
-  local DB = GetDB()
-  if not DB or not DB.GetLastAttackers then return end
-  local list = DB:GetLastAttackers()
-  if not list or #list == 0 then return end
-  local now = time()
-  local changed = false
-
-  -- Cap work per tick (prevents spikes in large BG fights)
-  local checked = 0
-  for i = 1, #list do
-    local e = list[i]
-    if e and (not e.guild or e.guild == "") and e.guid and e.guid ~= "" then
-      if CanTryResolveGuild(e.guid, now) then
-        NoteResolveTry(e.guid, now)
-        local resolved = ResolveGuildForGuid(e.name, e.guid)
-        if resolved and resolved ~= "" then
-          e.guild = resolved
-          SetCachedGuild(e.guid, resolved, now)
-          if DB.NoteEnemySeen then
-            DB:NoteEnemySeen(e.name, e.class, resolved, e.guid)
-          end
-          changed = true
-        end
-      end
-      checked = checked + 1
-      if checked >= 20 then break end
-    end
-  end
-
-  if changed then
-    _ScheduleGUIRefresh()
-  end
-end
-
-local function StartDeferredGuildResolveTicker()
-  if guildResolveTicker then return end
-  if not C_Timer or not C_Timer.NewTicker then return end
-  guildResolveTicker = C_Timer.NewTicker(1.0, ResolvePendingGuilds)
-end
-
--- Forward declaration resolved here.
-IsGroupOrSelfByName = function(name)
-  if not name or name == "" then return true end
-  local clean = name:match("^[^-]+") or name
-  local playerName = UnitName and UnitName("player")
-  if playerName and clean == (playerName:match("^[^-]+") or playerName) then
-    return true
-  end
-  -- Party/Raid members
-  if IsInGroup and IsInGroup() then
-    if IsInRaid and IsInRaid() then
-      local n = GetNumGroupMembers and GetNumGroupMembers() or 0
-      for i = 1, n do
-        local rn = UnitName("raid"..i)
-        if rn and (rn:match("^[^-]+") or rn) == clean then return true end
-      end
-    else
-      for i = 1, 4 do
-        local pn = UnitName("party"..i)
-        if pn and (pn:match("^[^-]+") or pn) == clean then return true end
-      end
-    end
-  end
-  return false
-end
-
-local function ShouldCLSeen(nameLower, now)
-  local last = clSeenAt[nameLower]
-  if last and (now - last) < 1.0 then return false end
-  clSeenAt[nameLower] = now
-  return true
-end
-
-local function ShouldCLNotify(key, now, cooldown)
-  local last = clNotifyAt[key]
-  if last and (now - last) < cooldown then return false end
-  clNotifyAt[key] = now
-  return true
+local function hostile(flags)
+  return flags and band and band(flags,COMBATLOG_OBJECT_TYPE_PLAYER)~=0
+    and band(flags,COMBATLOG_OBJECT_REACTION_HOSTILE)~=0
 end
 
 local STEALTH_SPELL_IDS = {
+  [1785]=true,[1786]=true,[1787]=true,[6783]=true,[9913]=true,[1857]=true,[26889]=true,[58984]=true,
   [1784]   = true, -- Rogue: Stealth
   [5215]   = true, -- Druid: Prowl
   [1856]   = true, -- Rogue: Vanish (often logged as aura)
@@ -583,196 +483,77 @@ local function IsStealthAura(spellId, spellName)
   return false
 end
 
--- HandleCLName: processes a single source/dest entry from a CLEU event.
--- Defined at module level (not inside HandleCombatLog) to avoid a new closure allocation
--- on every COMBAT_LOG_EVENT_UNFILTERED fire.
-local function HandleCLName(name, flags, guid, now, DB, Notifier, Nearby)
-  if not name or name == "" then return end
-  if not IsFlagPlayer(flags) then return end
-  if not IsFlagHostileSpy(flags) then return end
-
-  local cleanName = CleanName(name)
-  if not cleanName then return end
-  local key = cleanName:lower()
-
-  -- Never add yourself or party/raid members from combat log.
-  if IsGroupOrSelfByName(cleanName) then return end
-
-  -- Try to resolve class from GUID. May be nil on some clients.
-  local classFile
-  if guid and GetPlayerInfoByGUID then
-    local _, cls = GetPlayerInfoByGUID(guid)
-    classFile = cls
-  end
-
-  -- Feed Nearby list (even when we only know the name from combat log)
-  if Nearby and Nearby.Seen and ShouldCLSeen(key, now) then
-    local cachedGuild = guid and GetCachedGuild(guid, now) or nil
-    local kosType = nil
-    if DB.LookupPlayer then
-      local pe = DB:LookupPlayer(cleanName)
-      if pe then kosType = pe.type or L.KOS end
-    end
-    Nearby:Seen(cleanName, classFile, cachedGuild, kosType, nil)
-  end
-
-  -- If this hostile player is on KoS, alert
-  if Notifier and DB.LookupPlayer then
-    local pe = DB:LookupPlayer(cleanName)
-    if pe then
-      local nk = "cl:p:" .. key
-      if ShouldCLNotify(nk, now, 15) then
-        DB:MarkSeenPlayer(cleanName)
-        Notifier:NotifyPlayer(pe.type or L.KOS, cleanName, pe.reason)
-      end
-    end
-  end
+local function Outcome(victim,enemy,name,win,now)
+  if not victim or not enemy or (credited[victim] and now-credited[victim]<2) then return end
+  local full=D:Resolve(enemy,name,win,now)
+  if not full then return end
+  credited[victim]=now; pendingBlows[victim]=nil
+  if U:IsDisabledInstance() then return end
+  if win then B:OnConfirmedKill(full,enemy); B:CheckRevenge(full,enemy)
+  else B:RememberDeath(full,enemy) end
 end
 
+local attacks={}
+for _,kind in ipairs({"SWING_DAMAGE","RANGE_DAMAGE","SPELL_DAMAGE","SPELL_PERIODIC_DAMAGE",
+  "DAMAGE_SHIELD","DAMAGE_SPLIT","SWING_MISSED","RANGE_MISSED","SPELL_MISSED",
+  "SPELL_PERIODIC_MISSED","DAMAGE_SHIELD_MISSED","SPELL_AURA_APPLIED","SPELL_AURA_REFRESH",
+  "SPELL_AURA_APPLIED_DOSE"}) do attacks[kind]=true end
+
 local function HandleCombatLog()
-  local DB       = GetDB()
-  local Notifier = GetNotifier()
-  local Nearby   = GetNearby()
-  if not DB then return end
   if not CombatLogGetCurrentEventInfo then return end
 
   local timestamp, subevent, hideCaster,
     srcGUID, srcName, srcFlags, srcRaidFlags,
     dstGUID, dstName, dstFlags, dstRaidFlags,
-    spellId, spellName = CombatLogGetCurrentEventInfo()
+    spellId, spellName, school, amount, excess = CombatLogGetCurrentEventInfo()
 
-  local now = (GetTime and GetTime()) or 0
-  CleanupCLCaches(now)
-
-  -- PvP outcome tracking (wins/losses + encounter resolution)
-  local playerGUID = UnitGUID and UnitGUID("player")
-  local isDamage = (subevent and subevent:find("_DAMAGE")) or subevent == "SWING_DAMAGE" or subevent == "RANGE_DAMAGE"
-  if playerGUID and isDamage then
-    -- YOU -> enemy (outgoing)
-    if srcGUID == playerGUID and dstGUID and IsFlagPlayer(dstFlags) and IsFlagHostileSpy(dstFlags) then
-      local cn = CleanName(dstName)
-      if cn and not IsGroupOrSelfByName(cn) then
-        pvpOutgoing[dstGUID] = { t = now, nameLower = cn:lower(), name = cn }
-        TouchEncounter(dstGUID, cn, nil, nil)
-      end
-    end
-    -- enemy -> YOU (incoming)
-    if dstGUID == playerGUID and srcGUID and IsFlagPlayer(srcFlags) and IsFlagHostileSpy(srcFlags) then
-      local cn = CleanName(srcName)
-      if cn and not IsGroupOrSelfByName(cn) then
-        pvpIncoming[srcGUID] = { t = now, nameLower = cn:lower(), name = cn }
-        TouchEncounter(srcGUID, cn, nil, nil)
-      end
-    end
+  local now=GetTime()
+  local playerGUID=UnitGUID("player")
+  if not playerGUID or not subevent then return end
+  local hostileSrc=hostile(srcFlags)
+  local hostileDst=hostile(dstFlags)
+  if dstGUID==playerGUID and subevent:find("SPELL_AURA_",1,true)==1 and (hostileSrc or subevent~="SPELL_AURA_APPLIED") then
+    A:Control(subevent,spellId)
   end
-
-  -- Death events credit wins/losses to recently involved enemies
-  if playerGUID and subevent == "UNIT_DIED" then
-    if dstGUID == playerGUID then
-      -- You died -> every recent attacker gets a "loss" credit
-      for guid, e in pairs(pvpIncoming) do
-        if e and e.t and (now - e.t) <= PVP_WINDOW then
-          if DB.StatsAddLoss then DB:StatsAddLoss(e.nameLower or (e.name and e.name:lower()) or "") end
-          ResolveEncounter(guid)
-          pvpIncoming[guid] = nil
-          pvpOutgoing[guid] = nil
-        end
-      end
-    else
-      -- Enemy died -> if you hit them recently, you get a "win" credit
-      if dstGUID and IsFlagPlayer(dstFlags) and IsFlagHostileSpy(dstFlags) then
-        local e = pvpOutgoing[dstGUID]
-        if e and e.t and (now - e.t) <= PVP_WINDOW then
-          if DB.StatsAddWin then DB:StatsAddWin(e.nameLower or (e.name and e.name:lower()) or "") end
-          ResolveEncounter(dstGUID)
-        end
-        pvpOutgoing[dstGUID] = nil
-        pvpIncoming[dstGUID] = nil
-      end
+  if subevent=="UNIT_DIED" then
+    local hit=pendingBlows[dstGUID]
+    if hit and now-hit.at<=3 then Outcome(dstGUID,hit.enemy,hit.name,hit.win,now) end
+    if dstGUID then pendingBlows[dstGUID]=nil end
+    return
+  end
+  if dstGUID and pendingBlows[dstGUID] and (subevent:find("_DAMAGE",1,true) or subevent=="PARTY_KILL") then pendingBlows[dstGUID]=nil end
+  if not hostileSrc and not hostileDst then return end
+  local mine=srcGUID and (srcGUID==playerGUID or (hostileDst and not hostileSrc and srcGUID==UnitGUID("pet")))
+  if subevent=="PARTY_KILL" then
+    if mine and hostileDst then Outcome(dstGUID,dstGUID,dstName,true,now)
+    elseif dstGUID==playerGUID and hostileSrc then Outcome(dstGUID,srcGUID,srcName,false,now) end
+    return
+  end
+  if dstGUID and ((mine and hostileDst) or (hostileSrc and dstGUID==playerGUID)) then
+    local over
+    if subevent=="SWING_DAMAGE" then over=spellName
+    elseif subevent=="SPELL_DAMAGE" or subevent=="SPELL_PERIODIC_DAMAGE" or subevent=="RANGE_DAMAGE" or subevent=="DAMAGE_SHIELD" or subevent=="DAMAGE_SPLIT" then over=excess end
+    if type(over)=="number" and over>=0 and srcGUID and ((mine and dstName) or (not mine and srcName)) then
+      pendingBlows[dstGUID]={enemy=mine and dstGUID or srcGUID,name=mine and dstName or srcName,win=mine,at=now}
     end
   end
 
-  -- Stealth detection: alert on ANY hostile player entering stealth/prowl/shadowmeld.
-  -- Some clients log these as SPELL_CAST_SUCCESS (especially Vanish/Prowl), so include that too.
-  if subevent == "SPELL_AURA_APPLIED" or subevent == "SPELL_AURA_REFRESH" or subevent == "SPELL_CAST_SUCCESS" then
-    if IsFlagPlayer(srcFlags) and IsFlagHostileSpy(srcFlags) and IsStealthAura(spellId, spellName) then
-      local cleanName = CleanName(srcName)
-      if cleanName and not IsGroupOrSelfByName(cleanName) then
-        if srcGUID then
-          TouchEncounter(srcGUID, cleanName, nil, nil)
-        end
-        local key = cleanName:lower()
-        if ShouldCLNotify("cl:stealth:" .. key, now, 8) then
-          if Nearby and Nearby.Seen then
-            local classFile
-            if srcGUID and GetPlayerInfoByGUID then
-              local _, cls = GetPlayerInfoByGUID(srcGUID)
-              classFile = cls
-            end
-            Nearby:Seen(cleanName, classFile, nil, L.HIDDEN, nil)
-          end
-          if Notifier and Notifier.NotifyHidden then
-            local prof = DB and DB:GetProfile()
-            if prof and prof.stealthDetectEnabled ~= false then
-              Notifier:NotifyHidden(cleanName, spellName, srcGUID)
-            end
-          end
-        end
-      end
-    end
+  if hostileSrc then
+    local stealth
+    if (subevent=="SPELL_AURA_APPLIED" or subevent=="SPELL_AURA_REFRESH" or subevent=="SPELL_CAST_SUCCESS")
+       and IsStealthAura(spellId,spellName) then stealth=spellName or L.HIDDEN end
+    D:Combat(srcGUID,srcName,now,dstGUID==playerGUID and attacks[subevent],stealth)
   end
-
-  HandleCLName(srcName, srcFlags, srcGUID, now, DB, Notifier, Nearby)
-  HandleCLName(dstName, dstFlags, dstGUID, now, DB, Notifier, Nearby)
-
-  -- Last attackers tracking: ONLY when an enemy actually attacked YOU
-  -- (not just seen/nearby; must be a hostile action targeted at the player).
-  -- Some clients/log variants can be inconsistent, so fall back to dstFlags when available.
-  local attackedMe = false
-  if playerGUID and dstGUID == playerGUID then
-    attackedMe = true
-  elseif dstFlags and CombatLog_Object_IsA and COMBATLOG_OBJECT_AFFILIATION_MINE and COMBATLOG_OBJECT_TYPE_PLAYER then
-    attackedMe = CombatLog_Object_IsA(dstFlags, COMBATLOG_OBJECT_AFFILIATION_MINE) and CombatLog_Object_IsA(dstFlags, COMBATLOG_OBJECT_TYPE_PLAYER)
-  end
-
-  if attackedMe then
-    if srcName and srcName ~= "" and IsFlagPlayer(srcFlags) and IsFlagHostileSpy(srcFlags) then
-      local isAttack = false
-      if subevent == "SWING_DAMAGE" or subevent == "RANGE_DAMAGE" or (subevent and subevent:find("_DAMAGE")) then
-        isAttack = true
-      elseif subevent == "SWING_MISSED" or subevent == "RANGE_MISSED" or (subevent and subevent:find("_MISSED")) then
-        -- Attacks that miss/dodge/parry/immune/etc still count as an attack on you.
-        isAttack = true
-      elseif subevent == "SPELL_AURA_APPLIED" or subevent == "SPELL_AURA_REFRESH" or subevent == "SPELL_AURA_APPLIED_DOSE" then
-        -- Hostile debuffs/CC on the player count as an attack (e.g. Sap/Cheap Shot).
-        isAttack = true
-      end
-
-      if isAttack then
-        local guildName = ""
-        if srcGUID then
-          guildName = GetCachedGuild(srcGUID, now) or ""
-          if guildName == "" and CanTryResolveGuild(srcGUID, now) then
-            NoteResolveTry(srcGUID, now)
-            local resolved = ResolveGuildForGuid(srcName, srcGUID)
-            if resolved and resolved ~= "" then
-              guildName = resolved
-              SetCachedGuild(srcGUID, resolved, now)
-            end
-          end
-        end
-        DB:AddLastAttacker(srcName, srcGUID, (GetRealZoneText and GetRealZoneText()) or "", guildName)
-      end
-    end
-  end
+  if hostileDst and dstGUID~=srcGUID then D:Combat(dstGUID,dstName,now) end
 end
 
 Core:SetScript("OnEvent", function(self, event, ...)
+  if event=="COMBAT_LOG_EVENT_UNFILTERED" then if KillOnSight_DB.realmDB then HandleCombatLog() end; return end
   local Detector = GetDetector()
   local Sync     = GetSync()
   local GUI      = GetGUI()
   local Minimap  = GetMinimap()
-  local Activity = GetActivity()
+
 
   if event == "ADDON_LOADED" then
     local addon = ...
@@ -794,7 +575,7 @@ Core:SetScript("OnEvent", function(self, event, ...)
     if Nearby and Nearby.Init then Nearby:Init() end
     StartNearbyNameplateScan()
     StartEncounterTicker()
-    StartDeferredGuildResolveTicker()
+
     Print(L.MSG_LOADED)
     CheckEnemyNameplatesNotice()
     if C_Timer and C_Timer.After and KillOnSightDB and KillOnSightDB.localeSanity == true then
@@ -803,12 +584,42 @@ Core:SetScript("OnEvent", function(self, event, ...)
     return
   end
 
+  if event=="PLAYER_LOGOUT" then D:Reset(true);return end
+  if event=="PLAYER_LOGIN" then B:Start(); AnnounceVersion(); return end
+  if event=="UNIT_TARGET" then
+    local u=...
+    if u and (u=="target" or u=="mouseover" or u:match("^nameplate")) then A:CheckTarget(u) end
+    return
+  end
+  if event=="GROUP_ROSTER_UPDATE" then AnnounceVersionToGroup(); return end
+  if event=="GUILD_ROSTER_UPDATE" or event=="PLAYER_GUILD_UPDATE" then
+    if B.started then B:ScheduleRosterRefresh(); AnnounceVersionToGuild() end
+    return
+  end
+  if event=="PLAYER_REGEN_ENABLED" then
+    A:Prepare()
+    if B.started then
+      if B.rosterRefreshDeferred or not B:Ready() then B:ScheduleRosterRefresh() end
+      B:Pump(); B:ScheduleIncoming(); B:ResumePortrait()
+    end
+    AnnounceVersion(); return
+  end
   if event == "CHAT_MSG_ADDON" then
+    local prefix,msg,channel,sender=...
+    if prefix==B.prefix then B:Receive(prefix,msg,channel,sender); return end
+    if prefix==VERSION_PREFIX then
+      if type(msg)=="string" and #msg<=24 and msg:match("^%d+%.%d+%.%d+$") then CheckPeerVersion(msg) end
+      return
+    end
     if Sync then Sync:OnMessage(...) end
     return
   end
 
   if event == "PLAYER_ENTERING_WORLD" then
+    D:Reset(true); A:Reset(); pendingBlows,credited={},{}
+    if B.started then B:ScheduleRosterRefresh() end
+    AnnounceVersion()
+    if not U:IsCombatBlocked() and not U:IsDisabledInstance() then ShowWhatsNewOnce() end
     if Detector then Detector:CheckUnit("target") end
     if GUI then GUI:RefreshAll() end
     if Sync then Sync:Hello() end
@@ -816,8 +627,7 @@ Core:SetScript("OnEvent", function(self, event, ...)
   end
 
   if event == "PLAYER_TARGET_CHANGED" then
-    if Detector then Detector:CheckUnit("target") end
-    if GUI then GUI:RefreshAll() end
+    if Detector then Detector:CheckUnit("target",true) end
     return
   end
 
@@ -828,7 +638,7 @@ Core:SetScript("OnEvent", function(self, event, ...)
 
   if event == "NAME_PLATE_UNIT_ADDED" then
     local unit = ...
-    if Detector then Detector:CheckUnit(unit) end
+    if Detector then Detector:CheckUnit(unit,true) end
     return
   end
 
@@ -840,22 +650,18 @@ Core:SetScript("OnEvent", function(self, event, ...)
     return
   end
 
-  if event == "UNIT_AURA" or event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_STOP"
-  or event == "UNIT_SPELLCAST_SUCCEEDED" or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
+  if event=="UNIT_NAME_UPDATE" or event=="UNIT_FACTION" then
     local unit = ...
     if unit and (unit == "target" or unit == "mouseover" or unit:match("^nameplate")) then
-      if Detector then Detector:CheckUnit(unit) end
+      if Detector then Detector:CheckUnit(unit,true) end
     end
     return
   end
 
-  if event == "COMBAT_LOG_EVENT_UNFILTERED" then
-    HandleCombatLog()
-    if Activity and Activity.OnCombatLog then Activity:OnCombatLog() end
-    return
-  end
 end)
 
+for _,event in ipairs({"PLAYER_LOGIN","PLAYER_GUILD_UPDATE","GUILD_ROSTER_UPDATE","GROUP_ROSTER_UPDATE","PLAYER_REGEN_ENABLED","UNIT_TARGET"}) do Core:RegisterEvent(event) end
+Core:RegisterEvent("PLAYER_LOGOUT")
 Core:RegisterEvent("ADDON_LOADED")
 Core:RegisterEvent("CHAT_MSG_ADDON")
 Core:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -864,16 +670,14 @@ Core:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 Core:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 Core:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 Core:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-Core:RegisterEvent("UNIT_AURA")
-Core:RegisterEvent("UNIT_SPELLCAST_START")
-Core:RegisterEvent("UNIT_SPELLCAST_STOP")
-Core:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
-Core:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED")
-Core:RegisterEvent("UNIT_SPELLCAST_FAILED")
+-- Combat log handles casts and control events without rediscovering
+-- the same visible units on every spellcast start, stop and aura update.
+Core:RegisterEvent("UNIT_NAME_UPDATE")
+Core:RegisterEvent("UNIT_FACTION")
 
 -- Export for other modules.
 _G.KillOnSight_Core = Core
-_G.KillOnSight_Core._ScheduleGUIRefresh = _ScheduleGUIRefresh
+
 
 -- Locale sanity checker: warns about keys defined in locales but never read by the UI/code.
 LocaleSanityCheck = function()
