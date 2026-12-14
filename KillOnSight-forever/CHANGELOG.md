@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.1.5 - Kill Tracking and Sync Reliability (WoW Forever)
+
+### Fixed
+- Preserve the confirmed victim GUID when no cached engagement is available, so valid combat-log kills can still update Stats, bounty progress and Revenge.
+- Attribute a loss only when the killer can be identified from the death recap or encounter GUID. Leave ambiguous deaths unassigned instead of crediting the most recently observed player.
+- Prevent duplicate kill credit and discard expired engagement observations before they can affect later outcomes.
+- Retry failed guild bounty transmissions a bounded number of times while retaining the queued update.
+
+### Improved
+- Resolve kill and loss records through direct player GUIDs to avoid mismatches when names repeat or change display format.
+
+### Compatibility
+- Preserve existing SavedVariables and the guild bounty wire format. No migration is required.
+
 ## 4.1.4 - Performance and Synchronisation Optimisation (WoW Forever)
 
 ### Improved

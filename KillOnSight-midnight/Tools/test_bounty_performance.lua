@@ -1,5 +1,5 @@
 local root=arg[1]
-local forever=io.open(root..'/KillOnSight-forever.toc','r'); local retail=not forever; if forever then forever:close() end
+local toc=assert(io.open(root..'/KillOnSight-forever.toc','r') or io.open(root..'/KillOnSight.toc','r')); local retail=not toc:read('*a'):find('## Interface: 16001',1,true); toc:close()
 local sep=retail and '-' or ' '
 local function name(a,b) return a..sep..b end
 local a,b,c=name('alpha','tester'),name('bravo','tester'),name('charlie','tester')

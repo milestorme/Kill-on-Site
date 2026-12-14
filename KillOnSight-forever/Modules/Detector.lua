@@ -316,23 +316,12 @@ local function InCombatWindow()
   return (t < combatWindowUntil) and true or false
 end
 
--- Track recent hostile engagements for win attribution (best-effort, no CLEU).
+-- Observations resolve an exact GUID only. Proximity cannot identify a killer.
 local recentEngagements = {}
-local ENGAGE_WINDOW = 20 -- seconds
+local ENGAGE_WINDOW = 60
 local function TrackEngagement(name, classFile, guild, guid)
-  if not GetTime then return end
-  if not name or name == "" then return end
-
-  local key = CanonicalKey(name)
-  if not key then return end
-
-  recentEngagements[key] = {
-    t = GetTime(),
-    name = name,
-    classFile = classFile,
-    guild = guild,
-    guid = guid,
-  }
+  if not guid or not name or name == "" or not GetTime then return end
+  recentEngagements[guid] = {t=GetTime(), name=name, classFile=classFile, guild=guild}
 end
 
 local Detector = {}
@@ -432,47 +421,19 @@ function Detector:OnStealthSpellCast(unit, spellID)
   end
 end
 
-function Detector:PopMostRecentEngagement(maxAge)
-  if not GetTime then return nil end
+function Detector:PruneEngagements()
+  if not next(recentEngagements) then return end
   local now = GetTime()
-  local window = maxAge or ENGAGE_WINDOW
-  local bestKey, bestT, bestEntry = nil, 0, nil
-  for k, e in pairs(recentEngagements) do
-    local t = (type(e) == "table") and e.t or e
-    if t and (now - t) <= window and t > bestT then
-      bestKey, bestT, bestEntry = k, t, e
-    end
+  for guid,e in pairs(recentEngagements) do
+    if now-e.t >= ENGAGE_WINDOW then recentEngagements[guid] = nil end
   end
-  if bestKey then
-    recentEngagements[bestKey] = nil
-    if type(bestEntry) == "table" then
-      return (bestEntry.name or bestKey), bestEntry.classFile, bestEntry.guild, bestEntry.guid
-    end
-    return bestKey
-  end
-end
-
-function Detector:PopEngagementForName(name)
-  if not name or name == "" then return nil end
-  local clean = CanonicalName(name)
-  local key = CanonicalKey(clean)
-  if not key then return nil end
-
-  local e = recentEngagements[key]
-  if not e or type(e) ~= "table" then return nil end
-
-  recentEngagements[key] = nil
-  return (e.name or clean), e.classFile, e.guild, e.guid
 end
 
 function Detector:PopEngagementForGUID(guid)
-  if type(guid) ~= "string" or guid == "" then return nil end
-  for key, e in pairs(recentEngagements) do
-    if type(e) == "table" and e.guid == guid then
-      recentEngagements[key] = nil
-      return (e.name or key), e.classFile, e.guild, e.guid
-    end
-  end
+  local e = recentEngagements[guid]
+  if not e then return end
+  recentEngagements[guid] = nil
+  if GetTime()-e.t < ENGAGE_WINDOW then return e.name, e.classFile, e.guild, guid end
 end
 
 -- Clear the engagement queue (used for best-effort win/loss attribution).

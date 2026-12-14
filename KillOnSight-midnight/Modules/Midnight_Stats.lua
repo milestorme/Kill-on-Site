@@ -159,90 +159,41 @@ end
 -- PvP outcomes (Retail best-effort)
 -- --------------------------------------------------
 
--- Pull the most recent engaged enemy from the Detector queue.
--- (Detector maintains this on Retail because we avoid CLEU.)
-local function PopMostRecentEngagement(maxAge)
-  local Detector = _G.KillOnSight_Detector
-  if Detector and Detector.PopMostRecentEngagement then
-    return Detector:PopMostRecentEngagement(maxAge)
-  end
-  return nil
-end
-
-local function PopEngagementForName(name)
-  local Detector = _G.KillOnSight_Detector
-  if Detector and Detector.PopEngagementForName then
-    return Detector:PopEngagementForName(name)
-  end
-  return nil
-end
-
-local function TouchOutcome(kind, nameHint, maxAge, guidHint, verified)
+-- Only resolve outcomes for the player identified by the event.
+local function TouchOutcome(kind, nameHint, guidHint)
   if Disabled() then return end
   local DB = GetDB()
-  if not DB then return end
-
-  local name, classFile, guild, guid
-  if guidHint and guidHint ~= "" then
-    guid = PublicGUID(guidHint)
-    if not guid or not IsPlayerGUID(guid) then return end
-    local Detector = _G.KillOnSight_Detector
-    if Detector and Detector.PopEngagementForGUID then
-      local resolvedGUID
-      name, classFile, guild, resolvedGUID = Detector:PopEngagementForGUID(guid)
-      guid = resolvedGUID or guid
-    end
-    if not name then
-      local encounter = activeEncounters[guid]
-      name = (encounter and encounter.name) or nameHint
-      if not name then
-        local _,_,_,_,_,n,r = _G.KillOnSight_Bounty:Read(GetPlayerInfoByGUID,guid)
-        name = _G.KillOnSight_Identity:Qualify(n,r)
-      end
-      guid = guid or guidHint
-    end
-  elseif nameHint and nameHint ~= "" then
-    name, classFile, guild, guid = PopEngagementForName(nameHint)
-  else
-    name, classFile, guild, guid = PopMostRecentEngagement(maxAge)
+  local guid = PublicGUID(guidHint)
+  if not DB or not IsPlayerGUID(guid) then return end
+  local name, classFile, guild
+  local Detector = _G.KillOnSight_Detector
+  if Detector and Detector.PopEngagementForGUID then
+    name, classFile, guild = Detector:PopEngagementForGUID(guid)
+  end
+  local encounter = activeEncounters[guid]
+  local B = _G.KillOnSight_Bounty
+  name = name or (encounter and encounter.name) or nameHint
+  if not name and B and B.Read then
+    local _,_,_,_,_,n,r = B:Read(GetPlayerInfoByGUID, guid)
+    name = _G.KillOnSight_Identity:Qualify(n,r)
   end
   if not name or name == "" or IsGroupOrSelfByName(name) then return end
-  guid = PublicGUID(guid)
-
-  -- Hard safety: never create stats records for non-player GUIDs.
-  if guid and guid ~= "" and not IsPlayerGUID(guid) then
-    return
-  end
-
-  -- Count this as an encounter session (one per outcome).
-  if guid and guid ~= "" then
-    Stats:TouchEncounter(guid, name, classFile, guild)
-  else
-    -- No GUID: still keep metadata fresh
-    if DB.NoteEnemySeen then
-      DB:NoteEnemySeen(name, classFile, guild, guid)
-    end
-  end
+  Stats:TouchEncounter(guid, name, classFile, guild)
 
   if kind == "win" then
     if DB.StatsAddWin then DB:StatsAddWin(name) end
-    if verified and _G.KillOnSight_Bounty then
+    if _G.KillOnSight_Bounty then
       local B=_G.KillOnSight_Bounty; B:OnConfirmedKill(name,guid); B:CheckRevenge(name,guid)
     end
   else
     if DB.StatsAddLoss then DB:StatsAddLoss(name) end
-    if verified and _G.KillOnSight_Bounty then _G.KillOnSight_Bounty:RememberDeath(name,guid) end
+    if _G.KillOnSight_Bounty then _G.KillOnSight_Bounty:RememberDeath(name,guid) end
   end
 
-  -- Resolve (adds exactly one SeenEncounter) if we have a GUID, otherwise just add one.
-  if guid and guid ~= "" then
-    Stats:ResolveEncounter(guid)
-  else
-    if DB.StatsAddSeenEncounter then DB:StatsAddSeenEncounter(name) end
-  end
-
+  Stats:ResolveEncounter(guid)
   if DB._BumpStatsRevision then DB:_BumpStatsRevision() end
   ScheduleGUIRefresh()
+  return true
 end
 
 function Stats:OnEvent(event, ...)
@@ -259,9 +210,7 @@ function Stats:OnEvent(event, ...)
     local recap=B and B:ReadDeathRecap()
     if recap then
       -- GUID match preferred; existing encounter identity resolves partial names.
-      TouchOutcome("loss", recap.name, nil, recap.guid, true)
-    else
-      TouchOutcome("loss", nil, 60)
+      TouchOutcome("loss", recap.name, recap.guid)
     end
     return
   end
@@ -302,13 +251,18 @@ petFrame:SetScript("OnEvent", function(_, event, ...)
     local petGUID = SafeGUID("pet")
     local killer = PublicGUID(a)
     local victim = PublicGUID(b)
+    if not IsPlayerGUID(victim) then return end
+    -- Another player's confirmed kill also rules out a pet-target guess.
+    petTargets[victim] = nil
     -- PARTY_KILL supplies attacker and victim GUIDs. Only credit the player's
     -- own kill, and resolve the exact victim rather than a recent engagement.
-    if killer and ((playerGUID and killer == playerGUID) or (petGUID and killer == petGUID)) and IsPlayerGUID(victim) then
-      if confirmedKills[victim] and Clock()-confirmedKills[victim]<=KILL_DEDUP_WINDOW then return end
-      confirmedKills[victim] = Clock()
-      TouchOutcome("win", nil, nil, victim, true)
-      recentPlayerWins[#recentPlayerWins + 1] = Clock()
+    if killer and ((playerGUID and killer == playerGUID) or (petGUID and killer == petGUID)) then
+      local now = Clock()
+      if confirmedKills[victim] and now-confirmedKills[victim]<=KILL_DEDUP_WINDOW then return end
+      if TouchOutcome("win", nil, victim) then
+        confirmedKills[victim] = now
+        recentPlayerWins[#recentPlayerWins + 1] = now
+      end
     end
     return
   end
@@ -342,6 +296,8 @@ end)
 if C_Timer and C_Timer.NewTicker then
   C_Timer.NewTicker(10, function()
     local now = Clock()
+    local detector = _G.KillOnSight_Detector
+    if detector and detector.PruneEngagements then detector:PruneEngagements() end
     for guid, at in pairs(petTargets) do if now - at > 60 then petTargets[guid] = nil end end
     for guid, at in pairs(confirmedKills) do if now - at > 60 then confirmedKills[guid] = nil end end
     for i = #recentPlayerWins, 1, -1 do

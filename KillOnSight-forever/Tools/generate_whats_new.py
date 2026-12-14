@@ -9,7 +9,7 @@ changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
 sections = re.split(r"(?m)(?=^## )", changelog)
 latest = next(section for section in sections if section.startswith("## "))
 version = re.match(r"## (\d+\.\d+\.\d+)(?:\s|$)", latest).group(1)
-toc = (root / "KillOnSight-forever.toc").read_text(encoding="utf-8")
+toc = (root / "KillOnSight.toc").read_text(encoding="utf-8")
 assert re.search(r"(?m)^## Version: (.+)$", toc).group(1).strip() == version, "TOC/changelog version mismatch"
 lines = []
 for line in latest.splitlines()[1:]:

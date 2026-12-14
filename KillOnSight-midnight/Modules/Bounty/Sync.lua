@@ -11,7 +11,10 @@ end
 function B:Enqueue(wire,id)
   if not self:Ready() or not self.registered or #wire>250 then return end
   local key=id or wire
-  if self.queued[key] then self.queued[key].wire=wire else
+  if self.queued[key] then
+    local pending=self.queued[key]
+    if pending.wire~=wire then pending.wire=wire; pending.retries=nil end
+  else
     if #self.queue>=600 then return end
     local e={wire=wire,key=key,scope=self.scope,me=self.me}; self.queue[#self.queue+1]=e; self.queued[key]=e
   end
@@ -111,8 +114,8 @@ function B:Pump()
     self.pumpPending=nil
     if scope~=self.scope or me~=self.me then self:Pump(); return end
     if self:Blocked() or not self:Ready() then return end
-    local e=table.remove(self.queue,1); if not e then return end
-    self.queued[e.key]=nil
+    local e=self.queue[1]; if not e then return end
+    local retry=false
     local seen=self.relaySeen[e.wire]
     local relayOwner,relayID,relayRev=e.wire:match("^R|([^|]+)|([^|]+)|(%d+)|")
     local eligible=not relayOwner
@@ -125,8 +128,29 @@ function B:Pump()
     if eligible and e.scope==self.scope and e.me==self.me and self:Read(GetGuildInfo,"player") and self:Key(_G.KillOnSight_Identity:UnitPlayerName("player"))==self.me then
       if self:GuildScope()==e.scope then
         local f=(C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
-        if f then local ok,err=pcall(f,self.prefix,e.wire,"GUILD"); err=U:PublicValue(err); if not ok or err==false then self.lastSendError=tostring(err) else self.lastSendError=nil end end
+        local wire=e.wire
+        local ok,result,code=pcall(f,self.prefix,wire,"GUILD")
+        result,code=U:PublicValue(result),U:PublicValue(code)
+        -- Legacy clients may return nothing or a boolean. Newer clients
+        -- return the enum directly or after a compatibility boolean.
+        if type(code)=="number" then result=code end
+        local success=Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0
+        if not ok or result==false or (type(result)=="number" and result~=success) then
+          self.lastSendError=tostring(result)
+          if e.wire==wire and (e.retries or 0)<2 then
+            e.retries=(e.retries or 0)+1
+            retry=true
+          end
+        else
+          self.lastSendError=nil
+        end
+        if e.wire~=wire then retry=true end
       end
+    end
+    -- Recheck guild, character, combat and relay eligibility on every attempt.
+    if not retry and self.queue[1]==e then
+      table.remove(self.queue,1)
+      self.queued[e.key]=nil
     end
     self:RefreshSyncDisplay(); self:Pump()
   end)
