@@ -1,12 +1,17 @@
 # KillOnSight (KoS) — Retail Midnight
 
-**Version 4.1.6 | Retail Midnight (Interface 120107) — release**
+**Version 4.1.7 | Retail Midnight (Interface 120107) — release**
 
 ### Author: Milestorme
 
 ### Contributor: Minstrel
 
 Kill on Sight is a PvP awareness addon for Retail Midnight. It records hostile players you encounter, highlights players and guilds you choose to track, and provides a nearby list and configurable alerts.
+
+## New in 4.1.7 — Nearby font and scale consistency
+
+- Regular and battleground Nearby share the same font selection, size, style flags, window scale and Unicode fallback.
+- Scale changes apply immediately, preserving the separate saved BG window position. Existing detection, settings and bounty functionality are unchanged.
 
 ## New in 4.1.6 — Battleground Nearby Lite
 
@@ -163,4 +168,4 @@ Commands: `/kos bounty`, `/kos bounty sync`, `/kos bounty status`, `/kos bounty 
 - The inherited development regression suite passed 131 isolated guild assertions in every supported locale (2,096 runs), Lua syntax checks and mocked UI, notification and combat safety regressions. These were source-build tests, not live Midnight multiplayer or taint-engine tests. Native-language fitting and real guild recovery still need live verification.
 - See `LOCALISATION-AUDIT.md`, `PERFORMANCE-AUDIT.md`, `COMBAT-SAFETY-AUDIT.md` and `FINAL-REGRESSION-AUDIT.md` for the development audit records, synthetic benchmarks and validation scope.
 
-See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.6 release notes and previous releases.
+See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.7 release notes and previous releases.

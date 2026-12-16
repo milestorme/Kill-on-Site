@@ -2,7 +2,7 @@
 ## Title: Kill on Sight: Midnight
 ## Notes: Retail Midnight PvP awareness, battleground Nearby Lite and guild bounties
 ## Author: Milestorme
-## Version: 4.1.6
+## Version: 4.1.7
 ## Category: Combat
 ## IconTexture: Interface/AddOns/KillOnSight/icon.tga
 ## SavedVariables: KillOnSightDB

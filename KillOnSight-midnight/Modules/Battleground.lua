@@ -156,11 +156,21 @@ end
 local function finite(v)
   return type(v)=="number" and v==v and v>-math.huge and v<math.huge
 end
+-- Saved offsets are in UIParent units (the original BG scale was 1).
+-- Convert to frame units so changing scale preserves the top-left location.
+local currentScale=1
+local function configuredScale()
+  local p=profile()
+  local scale=p.nearbyFrame and p.nearbyFrame.scale
+  return finite(scale) and scale>0 and scale or 1
+end
 local function anchorPosition(x,y)
   panel:ClearAllPoints()
-  panel:SetPoint("TOPLEFT",UIParent,"TOPLEFT",x,y)
+  panel:SetPoint("TOPLEFT",UIParent,"TOPLEFT",x/currentScale,y/currentScale)
 end
 local function restorePosition()
+  local scale=configuredScale()
+  if scale~=currentScale then panel:SetScale(scale); currentScale=scale end
   local p=positionProfile()
   local pos=p and p.bgNearbyPosition
   if type(pos)=="table" and finite(pos.x) and finite(pos.y) then
@@ -181,7 +191,7 @@ local function finishDrag()
   local _,parentLeft=read(UIParent.GetLeft,UIParent)
   local _,parentTop=read(UIParent.GetTop,UIParent)
   if finite(left) and finite(top) and finite(parentLeft) and finite(parentTop) then
-    local x,y=left-parentLeft,top-parentTop
+    local x,y=left*currentScale-parentLeft,top*currentScale-parentTop
     if finite(x) and finite(y) then
       local p=positionProfile()
       if p then p.bgNearbyPosition={x=x,y=y} end
@@ -197,14 +207,14 @@ header:SetScript("OnDragStart",function()
 end)
 header:SetScript("OnDragStop",finishDrag)
 panel:SetScript("OnHide",finishDrag)
-local title=header:CreateFontString(nil,"OVERLAY","GameFontNormal"); title:SetPoint("LEFT",4,0); title:SetText("KillOnSight |cffaaaaaa"..tr("BG_TITLE","BG Nearby").."|r")
-local count=header:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); count:SetPoint("RIGHT",-4,0)
+local title=header:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); title:SetPoint("LEFT",4,0); title:SetText("KillOnSight |cffaaaaaa"..tr("BG_TITLE","BG Nearby").."|r")
+local count=header:CreateFontString(nil,"OVERLAY","GameFontHighlight"); count:SetPoint("RIGHT",-4,0)
 local rows={}; local maxRows=20
 for i=1,maxRows do
   local r=CreateFrame("Frame",nil,panel); r:SetHeight(19); r:SetPoint("TOPLEFT",5,-27-(i-1)*19); r:SetPoint("TOPRIGHT",-5,-27-(i-1)*19)
   r.icon=r:CreateTexture(nil,"ARTWORK"); r.icon:SetSize(16,16); r.icon:SetPoint("LEFT",2,0)
-  r.name=r:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); r.name:SetPoint("LEFT",22,0); r.name:SetJustifyH("LEFT")
-  r.tag=r:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); r.tag:SetPoint("RIGHT",-2,0); r.tag:SetJustifyH("RIGHT")
+  r.name=r:CreateFontString(nil,"OVERLAY","GameFontHighlight"); r.name:SetPoint("LEFT",22,0); r.name:SetJustifyH("LEFT")
+  r.tag=r:CreateFontString(nil,"OVERLAY","GameFontHighlight"); r.tag:SetPoint("RIGHT",-2,0); r.tag:SetJustifyH("RIGHT")
   r:Hide(); rows[i]=r
 end
 local empty=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); empty:SetPoint("TOPLEFT",9,-27); empty:SetText(tr("BG_EMPTY","No identified enemies"))
@@ -219,6 +229,25 @@ local function textWidth(fs)
 end
 local entries,keys={},{}
 local currentHeight, lastCount, lastAlpha, lastFont, lastSize = 42,nil,nil,nil,nil
+local lastDefaultFont,lastFlags
+-- Match regular Nearby's Unicode fallback and preserve the default font flags.
+-- Cache the requested style even if a custom font is unavailable, to avoid
+-- repeatedly trying an invalid file on every nameplate event.
+local function applyTextFont(r, field, text, font, defaultFont, size, flags)
+  local want=text:find("[\128-\255]") and defaultFont or font
+  local key=field.."Font"
+  if r[key]==want then return end
+  local fs=r[field]
+  if want then
+    local ok,result=pcall(fs.SetFont,fs,want,size,flags)
+    local _,actual=read(fs.GetFont,fs)
+    if (not ok or result==false or actual~=want) and defaultFont and want~=defaultFont then
+      pcall(fs.SetFont,fs,defaultFont,size,flags)
+    end
+  end
+  r[key]=want
+  if field=="name" then r.nw=nil else r.sw=nil end
+end
 local function render()
   if not active or not enabled then panel:Hide(); return end
   for i=#entries,1,-1 do entries[i]=nil end
@@ -246,17 +275,20 @@ local function render()
   local cap=math.max(1,math.min(maxRows,math.floor(tonumber(p.nearbyMaxVisibleRows) or maxRows)))
   local alpha=math.max(0,math.min(1,tonumber(p.nearbyFrame and p.nearbyFrame.bgAlpha or p.nearbyAlpha) or .85))
   if alpha~=lastAlpha then bg:SetColorTexture(.035,.035,.035,alpha); lastAlpha=alpha end
-  local size=math.max(8,math.min(30,tonumber(p.nearbyNameFontSize) or 12))
+  if not dragging and configuredScale()~=currentScale then restorePosition() end
   local nearby=_G.KillOnSight_Nearby
-  local font=nearby and nearby._nearbyNameFontMap and nearby._nearbyNameFontMap[p.nearbyNameFont or "Default"] or STANDARD_TEXT_FONT
+  local choice,font,size,defaultFont,defaultSize,flags=nearby:GetNameFontStyle(p)
+  defaultFont=defaultFont or STANDARD_TEXT_FONT
+  font=font or defaultFont
+  size=size or defaultSize or 12
+  flags=flags or ""
   local rowHeight=math.max(19,size+7)
-  if size~=lastSize or font~=lastFont then
+  if size~=lastSize or font~=lastFont or defaultFont~=lastDefaultFont or flags~=lastFlags then
     for i,r in ipairs(rows) do
       r:SetHeight(rowHeight); r:ClearAllPoints(); r:SetPoint("TOPLEFT",5,-27-(i-1)*rowHeight); r:SetPoint("TOPRIGHT",-5,-27-(i-1)*rowHeight)
-      if r.name.SetFont and font then pcall(r.name.SetFont,r.name,font,size,"") end
-      r.nw=nil
+      r.nameFont,r.tagFont,r.nw,r.sw=nil,nil,nil,nil
     end
-    lastSize,lastFont=size,font
+    lastSize,lastFont,lastDefaultFont,lastFlags=size,font,defaultFont,flags
   end
   local c=n>cap and (cap.."/"..n) or tostring(n)
   if c~=lastCount then count:SetText(c); lastCount=c end
@@ -267,6 +299,8 @@ local function render()
     if e then
       local label=p.nearbyShowLastNames==false and e.name:match("^[^-]+") or e.name
       local tag=tags(e)
+      applyTextFont(r,"name",label,font,defaultFont,size,flags)
+      applyTextFont(r,"tag",tag,font,defaultFont,size,flags)
       if r.label~=label then r.name:SetText(label); r.label=label; r.nw=nil end
       if r.tagText~=tag then r.tag:SetText(tag); r.tagText=tag; r.sw=nil end
       if r.class~=e.class or not r.classSet then

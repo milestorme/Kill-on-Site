@@ -2432,6 +2432,7 @@ sNearbyScale:SetScript("OnValueChanged", function(self, val)
     KillOnSight_Nearby.frame:SetScale(val)
   end
 
+  if KillOnSight_BattlegroundTest then KillOnSight_BattlegroundTest:RefreshVisibility() end
   scaleValue:SetText(string.format("(%.2f)", val))
 end)
 

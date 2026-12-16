@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.1.7 - Nearby Font and Scale Consistency (WoW Forever)
+
+### Fixed
+- BG Nearby now uses the same window scale, font selection, font size and style flags as regular Nearby, correcting the mismatch in text appearance.
+- Shared font resolution supports custom fonts and Unicode fallback; unavailable custom fonts fall back safely.
+- Aligned the BG Nearby title and player-count font styles with regular Nearby.
+- Apply scale changes immediately while preserving the independently saved battleground window position.
+
+### Compatibility
+- Existing settings, SavedVariables, battleground detection and bounty synchronisation are unchanged.
+
 ## 4.1.6 - Battleground Nearby Lite (WoW Forever)
 
 ### Added

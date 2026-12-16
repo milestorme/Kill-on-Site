@@ -265,23 +265,27 @@ function Nearby:GetNameFontChoices()
   return self._nearbyNameFontChoices or { "Default" }
 end
 
-function Nearby:ApplyNameFont()
+-- Shared font resolution for regular Nearby and the independent BG panel.
+function Nearby:GetNameFontStyle(prof)
   BuildNearbyNameFontMap(self)
-  local DB = GetDB()
-  local prof = DB and DB:GetProfile()
+  if not prof then
+    local DB = GetDB()
+    prof = DB and DB:GetProfile()
+  end
   local choice = (prof and prof.nearbyNameFont) or "Default"
   local path = (self._nearbyNameFontMap and self._nearbyNameFontMap[choice]) or NEARBY_NAME_FONTS[choice]
-  -- nil means Default
-
-  self._badFontsWarned = self._badFontsWarned or {}
-
-  local sizeChoice = (prof and prof.nearbyNameFontSize)
+  local sizeChoice = prof and prof.nearbyNameFontSize
   if type(sizeChoice) ~= "number" then sizeChoice = nil end
-
   local defPath, defSize, defFlags
   if GameFontHighlight and GameFontHighlight.GetFont then
     defPath, defSize, defFlags = GameFontHighlight:GetFont()
   end
+  return choice, path, sizeChoice, defPath, defSize, defFlags
+end
+
+function Nearby:ApplyNameFont()
+  local choice, path, sizeChoice, defPath, defSize, defFlags = self:GetNameFontStyle()
+  self._badFontsWarned = self._badFontsWarned or {}
 
   
   -- Store last applied font info so per-row rendering can fall back for missing glyphs.
