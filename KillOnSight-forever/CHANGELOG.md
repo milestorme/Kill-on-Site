@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.1.6 - Battleground Nearby Lite (WoW Forever)
+
+### Added
+- Battleground Nearby Lite detects publicly identifiable enemy nameplates, including in combat, with KoS, Bounty and Revenge indicators and tracked-player alerts.
+- Class colours and static class icons use public scoreboard information, including late arrivals. Unavailable or restricted class information falls back safely.
+- Automatic width and height, independent saved position, 30-second inactive retention and dimming, and existing Nearby visibility and auto-hide settings.
+
+### Improved
+- Added battleground interface and alert translations across all 16 included locales; updated the old instance restriction message and localised legacy Stats pruning and Spy import messages.
+- Reduced repeat mouseover processing, cached row measurements and visual updates, reused render tables and separated scoreboard class updates from target classification.
+- Respect Nearby surname visibility, row limit, lock, font size and background opacity; refresh visible tags when KoS entries change and respect Revenge proximity preferences.
+- Detailed battleground diagnostics are opt-in; the original nameplate scanner exits early in restricted instances.
+
+### Fixed
+- Reject secret class values when adding players to KoS or Honored lists and when rendering cached class information.
+
+### Compatibility
+- Battleground combat statistics, kill attribution, live portraits, secure targeting and automatic bounty completion remain disabled. Existing SavedVariables and bounty sync protocol are preserved.
+
 ## 4.1.5 - Kill Tracking and Sync Reliability (WoW Forever)
 
 ### Fixed

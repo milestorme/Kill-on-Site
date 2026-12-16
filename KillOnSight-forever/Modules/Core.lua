@@ -167,7 +167,7 @@ local function ApplyPvPInstanceDisableState(isPvP)
     Core._bgDisableWarned = true
     local prefix = (KillOnSight_L and KillOnSight_L.ADDON_PREFIX) or 'KILLONSIGHT'
     if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-      local msg = (KillOnSight_L and KillOnSight_L.NEARBY_DISABLED_INSTANCE) or "Nearby is disabled in battlegrounds and arenas."
+      local msg = (KillOnSight_L and KillOnSight_L.NEARBY_DISABLED_INSTANCE) or "Standard Nearby is disabled in battlegrounds and arenas. Nearby Lite is available in battlegrounds."
 
       DEFAULT_CHAT_FRAME:AddMessage('|cff00d0ff'..prefix..':|r '..msg)
     end
@@ -346,6 +346,7 @@ local function StartNearbyNameplateScan()
   if nearbyTicker then return end
   if not C_NamePlate or not C_NamePlate.GetNamePlates then return end
   nearbyTicker = C_Timer.NewTicker(2.5, function()
+    if Core._bgDisabled or Core._instDisabled then return end
     local Detector = GetDetector()
     if not Detector then return end
     local Nearby = GetNearby()
@@ -370,9 +371,9 @@ end
 local function Help()
   Print(L.CMD_HELP)
   Print(L.CMD_VERSION)
-  Print("Pruning policy (Stats): /kos statsprune on|off|maxdays N|maxentries N|now")
-  Print("Tip: /kos statsprune   (with no args) prints current status")
-  Print("Import from Spy: /kos importspy")
+  Print(L.PRUNE_LABEL..": /kos statsprune on|off|maxdays N|maxentries N|now")
+  Print(L.PRUNE_LABEL..": /kos statsprune")
+  Print(L.SPY_IMPORT_LABEL..": /kos importspy")
   Print(T("Bounty")..": /kos bounty [sync|status|test]")
 end
 
@@ -496,7 +497,7 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
     if imp and imp.Run then
       imp:Run()
     else
-      Print("Spy import is unavailable (module not loaded).")
+      Print(L.SPY_IMPORT_UNAVAILABLE)
     end
     return
   end
@@ -508,21 +509,21 @@ SlashCmdList["KILLONSIGHT"] = function(msg)
     sub = sub or ""
 
     if sub == "" then
-      Print((prof.statsPruneEnabled and "Stats prune: ON" or "Stats prune: OFF") ..
+      Print((L.PRUNE_LABEL..": "..(prof.statsPruneEnabled and L.PRUNE_ON or L.PRUNE_OFF)) ..
         " |cffbbbbbb(maxDays=" .. tostring(prof.statsPruneMaxDays or "-") ..
         ", maxEntries=" .. tostring(prof.statsPruneMaxEntries or "-") .. ")|r")
       return
     end
-    if sub == "on" then prof.statsPruneEnabled = true; Print("Stats prune enabled."); return end
-    if sub == "off" then prof.statsPruneEnabled = false; Print("Stats prune disabled."); return end
-    if sub == "maxdays" and tonumber(arg) then prof.statsPruneMaxDays = tonumber(arg); Print("Stats prune maxDays set to "..arg); return end
-    if (sub == "max" or sub == "maxentries") and tonumber(arg) then prof.statsPruneMaxEntries = tonumber(arg); Print("Stats prune maxEntries set to "..arg); return end
+    if sub == "on" then prof.statsPruneEnabled = true; Print(L.PRUNE_LABEL..": "..L.PRUNE_ON); return end
+    if sub == "off" then prof.statsPruneEnabled = false; Print(L.PRUNE_LABEL..": "..L.PRUNE_OFF); return end
+    if sub == "maxdays" and tonumber(arg) then prof.statsPruneMaxDays = tonumber(arg); Print(L.PRUNE_LABEL..": maxDays = "..arg); return end
+    if (sub == "max" or sub == "maxentries") and tonumber(arg) then prof.statsPruneMaxEntries = tonumber(arg); Print(L.PRUNE_LABEL..": maxEntries = "..arg); return end
     if sub == "now" then
       local removed = DB.PruneStatsPlayers and DB:PruneStatsPlayers() or 0
-      Print("Stats prune removed " .. tostring(removed) .. " entries.")
+      Print(L.PRUNE_REMOVED:format(removed))
       return
     end
-    Print("Usage: /kos statsprune on|off|maxdays N|maxentries N|now")
+    Print(L.CMD_USAGE_LABEL..": /kos statsprune on|off|maxdays N|maxentries N|now")
     return
   end
 

@@ -179,7 +179,7 @@ L.UI_IMPORTSPY_RESULT = "Импорт Spy завершён: добавлено %
 L.UI_NOTES = "Заметки"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "Список рядом ограничен, потому что вражеские индикаторы имен ВЫКЛЮЧЕНЫ. Включите вражеские индикаторы имен (Интерфейс > Имена) для полного обнаружения. Переключается клавишей V."
-L.NEARBY_DISABLED_INSTANCE = "Nearby отключён на полях боя и аренах."
+L.NEARBY_DISABLED_INSTANCE = "Обычный поиск отключён на полях боя и аренах. Упрощённый режим доступен на полях боя."
 L.TT_SPEC_LOADING = "Осмотр…"
 
 -- Profiles (options presets)
@@ -230,3 +230,23 @@ L.UI_PROFILE_ERR_EXISTS = 'Профиль с таким именем уже су
 L.UI_PROFILE_ERR_INVALID = 'Это имя нельзя использовать.'
 L.UI_REMOVE_GUILD_KOS = 'Удалить гильдию из списка KoS'
 L.UI_NEARBY_LAST_NAMES = "Показывать фамилии в Nearby"
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "Враги рядом на ПБ"
+L.BG_EMPTY = "Нет распознанных врагов"
+L.BG_MATCH = "%s — отслеживаемый враг: %s"
+L.BG_ACTIVE = "Упрощённый режим на поле боя включён."
+L.BG_LEFT = "Поле боя покинуто. Распознаваний: %d, предупреждений: %d."
+L.BG_OFF = "Отключено до /kosbg on или перезагрузки."
+L.BG_ON = "Включено."
+L.BG_COMMANDS = "Команды: report, on, off, target, debug on/off."
+
+-- Legacy command messages
+L.PRUNE_LABEL = "Очистка статистики"
+L.PRUNE_ON = "Включено"
+L.PRUNE_OFF = "Отключено"
+L.PRUNE_REMOVED = "Удалено записей: %d"
+L.SPY_IMPORT_LABEL = "Импорт из Spy"
+L.SPY_IMPORT_UNAVAILABLE = "Импорт из Spy недоступен."
+L.SPY_IMPORT_TIP = "После импорта можно отключить Spy, если нужен только KillOnSight."
+L.CMD_USAGE_LABEL = "Использование"

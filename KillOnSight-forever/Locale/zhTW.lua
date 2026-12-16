@@ -162,7 +162,7 @@ L.UI_IMPORTSPY_RESULT = "Spy 匯入完成：新增 %d 筆，已有 %d 筆。"
 L.UI_NOTES = "備註"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "附近偵測受限，因為敵方名條已關閉。請在「介面 > 名稱」中啟用敵方名條以獲得完整偵測。可按 V 鍵切換。"
-L.NEARBY_DISABLED_INSTANCE = "在戰場與競技場中，Nearby 已停用。"
+L.NEARBY_DISABLED_INSTANCE = "戰場和競技場中停用一般附近偵測。戰場中可使用輕量模式。"
 L.TT_SPEC_LOADING = "檢查中…"
 
 -- Profiles (options presets)
@@ -213,3 +213,23 @@ L.UI_PROFILE_ERR_EXISTS = '已有同名的設定檔。'
 L.UI_PROFILE_ERR_INVALID = '無法使用此名稱。'
 L.UI_REMOVE_GUILD_KOS = '從 KoS 名單移除公會'
 L.UI_NEARBY_LAST_NAMES = "在附近清單中顯示姓氏"
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "戰場附近敵人"
+L.BG_EMPTY = "沒有已識別的敵人"
+L.BG_MATCH = "%s — 追蹤敵人：%s"
+L.BG_ACTIVE = "戰場輕量附近偵測已啟用。"
+L.BG_LEFT = "已離開戰場。識別敵人 %d 次，追蹤警報 %d 次。"
+L.BG_OFF = "已停用，直到 /kosbg on 或重新載入。"
+L.BG_ON = "已啟用。"
+L.BG_COMMANDS = "指令：report, on, off, target, debug on/off。"
+
+-- Legacy command messages
+L.PRUNE_LABEL = "統計清理"
+L.PRUNE_ON = "已啟用"
+L.PRUNE_OFF = "已停用"
+L.PRUNE_REMOVED = "已移除項目：%d"
+L.SPY_IMPORT_LABEL = "從 Spy 匯入"
+L.SPY_IMPORT_UNAVAILABLE = "無法從 Spy 匯入。"
+L.SPY_IMPORT_TIP = "如果只需要 KillOnSight，匯入後可以停用 Spy。"
+L.CMD_USAGE_LABEL = "用法"

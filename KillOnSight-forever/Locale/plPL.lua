@@ -162,7 +162,7 @@ L.UI_IMPORTSPY_RESULT = "Import Spy zakończony: dodano %d, istniało już %d."
 L.UI_NOTES = "Notatki"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "Lista w pobliżu jest ograniczona, ponieważ wrogie tabliczki imion są WYŁĄCZONE. Włącz wrogie tabliczki imion (Interfejs > Nazwy), aby uzyskać pełne wykrywanie. Możesz przełączać klawiszem V."
-L.NEARBY_DISABLED_INSTANCE = "Nearby jest wyłączone na polach bitew i arenach."
+L.NEARBY_DISABLED_INSTANCE = "Standardowe wykrywanie jest wyłączone na polach bitew i arenach. Tryb uproszczony jest dostępny na polach bitew."
 L.TT_SPEC_LOADING = "Inspekcja…"
 
 -- Profiles (options presets)
@@ -213,3 +213,23 @@ L.UI_PROFILE_ERR_EXISTS = 'Profil o tej nazwie już istnieje.'
 L.UI_PROFILE_ERR_INVALID = 'Tej nazwy nie można użyć.'
 L.UI_REMOVE_GUILD_KOS = 'Usuń gildię z listy KoS'
 L.UI_NEARBY_LAST_NAMES = "Pokazuj nazwiska w Nearby"
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "W pobliżu na polu bitwy"
+L.BG_EMPTY = "Brak rozpoznanych wrogów"
+L.BG_MATCH = "%s — śledzony wróg: %s"
+L.BG_ACTIVE = "Uproszczone wykrywanie na polu bitwy aktywne."
+L.BG_LEFT = "Opuszczono pole bitwy. Rozpoznania: %d, alerty: %d."
+L.BG_OFF = "Wyłączono do /kosbg on lub przeładowania."
+L.BG_ON = "Włączono."
+L.BG_COMMANDS = "Polecenia: report, on, off, target, debug on/off."
+
+-- Legacy command messages
+L.PRUNE_LABEL = "Czyszczenie statystyk"
+L.PRUNE_ON = "Włączono"
+L.PRUNE_OFF = "Wyłączono"
+L.PRUNE_REMOVED = "Usunięte wpisy: %d"
+L.SPY_IMPORT_LABEL = "Importuj z Spy"
+L.SPY_IMPORT_UNAVAILABLE = "Import z Spy niedostępny."
+L.SPY_IMPORT_TIP = "Po imporcie możesz wyłączyć Spy, jeśli potrzebujesz tylko KillOnSight."
+L.CMD_USAGE_LABEL = "Użycie"

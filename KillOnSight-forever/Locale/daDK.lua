@@ -179,7 +179,7 @@ L.UI_IMPORTSPY_RESULT = "Spy-import fuldført: %d tilføjet, %d fandtes allerede
 L.UI_NOTES = "Noter"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "Nearby er begrænset fordi Fjendtlige navneskilte er SLÅET FRA. Aktivér Fjendtlige navneskilte (Interface > Navne) for fuld registrering. Du kan skifte med V-tasten."
-L.NEARBY_DISABLED_INSTANCE = "Nearby er deaktiveret i slagmarker og arenaer."
+L.NEARBY_DISABLED_INSTANCE = "Normal nærhedsregistrering er deaktiveret på slagmarker og i arenaer. Let tilstand er tilgængelig på slagmarker."
 L.TT_SPEC_LOADING = "Inspicerer…"
 
 -- Profiles (options presets)
@@ -230,3 +230,23 @@ L.UI_PROFILE_ERR_EXISTS = 'Der findes allerede en profil med det navn.'
 L.UI_PROFILE_ERR_INVALID = 'Dette navn kan ikke bruges.'
 L.UI_REMOVE_GUILD_KOS = 'Fjern guild fra KoS'
 L.UI_NEARBY_LAST_NAMES = "Vis efternavne i Nearby"
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "Nærhed på slagmark"
+L.BG_EMPTY = "Ingen identificerede fjender"
+L.BG_MATCH = "%s — sporet fjende: %s"
+L.BG_ACTIVE = "Let nærhedsregistrering på slagmark aktiv."
+L.BG_LEFT = "Forlod slagmarken. %d identificeringer, %d advarsler."
+L.BG_OFF = "Deaktiveret indtil /kosbg on eller genindlæsning."
+L.BG_ON = "Aktiveret."
+L.BG_COMMANDS = "Kommandoer: report, on, off, target, debug on/off."
+
+-- Legacy command messages
+L.PRUNE_LABEL = "Oprydning i statistik"
+L.PRUNE_ON = "Aktiveret"
+L.PRUNE_OFF = "Deaktiveret"
+L.PRUNE_REMOVED = "Fjernede poster: %d"
+L.SPY_IMPORT_LABEL = "Importér fra Spy"
+L.SPY_IMPORT_UNAVAILABLE = "Spy-import er ikke tilgængelig."
+L.SPY_IMPORT_TIP = "Du kan deaktivere Spy efter import, hvis du kun har brug for KillOnSight."
+L.CMD_USAGE_LABEL = "Brug"
