@@ -179,7 +179,7 @@ L.UI_IMPORTSPY_RESULT = "Spy-import voltooid: %d toegevoegd, %d bestonden al."
 L.UI_NOTES = "Notities"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "Dichtbij is beperkt omdat vijandelijke naamplaten UIT staan. Schakel vijandelijke naamplaten in (Interface > Namen) voor volledige detectie. Je kunt ze toggelen met de V-toets."
-L.NEARBY_DISABLED_INSTANCE = "Nearby is uitgeschakeld in slagvelden en arena's."
+L.NEARBY_DISABLED_INSTANCE = "Normale nabijheidsdetectie is uitgeschakeld in slagvelden en arena’s. De lichte modus is beschikbaar in slagvelden."
 L.TT_SPEC_LOADING = "Inspecteren…"
 
 -- Profiles (options presets)
@@ -230,3 +230,23 @@ L.UI_PROFILE_ERR_EXISTS = 'Er bestaat al een profiel met die naam.'
 L.UI_PROFILE_ERR_INVALID = 'Deze naam kan niet worden gebruikt.'
 L.UI_REMOVE_GUILD_KOS = 'Gilde uit KoS verwijderen'
 L.UI_NEARBY_LAST_NAMES = "Achternamen tonen in Nearby"
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "Nabij in slagveld"
+L.BG_EMPTY = "Geen geïdentificeerde vijanden"
+L.BG_MATCH = "%s — gevolgde vijand: %s"
+L.BG_ACTIVE = "Lichte nabijheidsmodus in slagveld actief."
+L.BG_LEFT = "Slagveld verlaten. %d identificaties, %d waarschuwingen."
+L.BG_OFF = "Uitgeschakeld tot /kosbg on of herladen."
+L.BG_ON = "Ingeschakeld."
+L.BG_COMMANDS = "Opdrachten: report, on, off, target, debug on/off."
+
+-- Legacy command messages
+L.PRUNE_LABEL = "Statistieken opschonen"
+L.PRUNE_ON = "Ingeschakeld"
+L.PRUNE_OFF = "Uitgeschakeld"
+L.PRUNE_REMOVED = "Verwijderde items: %d"
+L.SPY_IMPORT_LABEL = "Importeren uit Spy"
+L.SPY_IMPORT_UNAVAILABLE = "Spy-import niet beschikbaar."
+L.SPY_IMPORT_TIP = "Je kunt Spy na het importeren uitschakelen als je alleen KillOnSight nodig hebt."
+L.CMD_USAGE_LABEL = "Gebruik"

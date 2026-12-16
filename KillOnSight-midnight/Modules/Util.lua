@@ -22,6 +22,16 @@ function Util:ReadPublic(fn,...)
   local ok,a,b,c=pcall(fn,...)
   if ok then return self:PublicValue(a),self:PublicValue(b),self:PublicValue(c) end
 end
+-- Validate class metadata before comparison, indexing, or persistence.
+function Util:PublicClass(value)
+  local ok, result = pcall(function()
+    if type(issecretvalue) == "function" and issecretvalue(value) then return nil end
+    if type(canaccessvalue) == "function" and not canaccessvalue(value) then return nil end
+    if type(value) ~= "string" or value == "" then return nil end
+    return value
+  end)
+  if ok then return result end
+end
 function Util:IsCombatBlocked()
   if type(InCombatLockdown)~="function" then return false end
   local ok,v=pcall(InCombatLockdown)

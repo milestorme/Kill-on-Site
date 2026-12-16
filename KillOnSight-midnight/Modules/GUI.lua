@@ -3,6 +3,7 @@ local T = _G.KillOnSight_BountyText or function(s) return s end
 local ADDON_NAME = ...
 local L = KillOnSight_L
 local DB = KillOnSight_DB
+local Util = KillOnSight_Util
 
 local GUI = {}
 local frame
@@ -25,6 +26,7 @@ local CLASS_ICON_TEXTURE = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREAT
 
 local function _ApplyClassIcon(tex, classFile)
   if not tex then return end
+  classFile = Util:PublicClass(classFile)
   if not classFile or not CLASS_ICON_TCOORDS or not CLASS_ICON_TCOORDS[classFile] then
     tex:Hide()
     return
@@ -481,6 +483,7 @@ end
 -- Nearby list already tracks class; we reuse that cache when available.
 -------------------------------------------------
 local function _ClassColorPrefix(classFile)
+  classFile = Util:PublicClass(classFile)
   if classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile] then
     local c = RAID_CLASS_COLORS[classFile]
     return ("|cff%02x%02x%02x"):format(c.r*255, c.g*255, c.b*255)
@@ -499,7 +502,8 @@ end
 
 local _localizedToClassFile
 local function _NormalizeClass(classIn)
-  if not classIn or classIn == "" then return nil end
+  classIn = Util:PublicClass(classIn)
+  if not classIn then return nil end
   if RAID_CLASS_COLORS and RAID_CLASS_COLORS[classIn] then
     return classIn
   end
@@ -534,12 +538,14 @@ local function _GuessClassFor(name, guid)
         end
       end
     end
-    if e and e.class then return _NormalizeClass(e.class) end
+    local cached = e and _NormalizeClass(e.class)
+    if cached then return cached end
   end
 
   -- 2) Try GUID lookup (works when GUID is known/resolvable)
-  if guid and guid ~= "" and GetPlayerInfoByGUID then
-    local _, classFile = GetPlayerInfoByGUID(guid)
+  guid = Util:SafePublicGUID(guid)
+  if guid and GetPlayerInfoByGUID then
+    local _, classFile = Util:ReadPublic(GetPlayerInfoByGUID, guid)
     classFile = _NormalizeClass(classFile)
     if classFile then return classFile end
   end
@@ -564,7 +570,7 @@ local function BuildPlayers()
     local e = it.v
     local stats, statsName = _StatsForKoS(data, e.name)
     local classFile = _NormalizeClass(e.class)
-      or (stats and _NormalizeClass(stats.classFile or stats.class))
+      or (stats and (_NormalizeClass(stats.classFile) or _NormalizeClass(stats.class)))
       or _NormalizeClass(_GuessClassFor(e.name, nil))
     -- Expand legacy first-only entries to First Last using the Stats record.
     -- Keep the original KoS name/key for removal, syncing, and persistence.
@@ -903,6 +909,10 @@ function GUI:Create()
 local addBtn
 local nameBox
 
+local function PublicPlayerTarget()
+  return Util:ReadPublic(UnitExists, "target") == true and Util:ReadPublic(UnitIsPlayer, "target") == true
+end
+
 local function UpdateAddState()
   if not addBtn or not nameBox then return end
   if not addBtn.IsEnabled or not addBtn.Disable then return end
@@ -911,7 +921,7 @@ local function UpdateAddState()
   local exists = false
   if txt ~= "" then
     exists = ((DB.HasPlayer and DB:HasPlayer(txt)) or (DB.LookupPlayer and DB:LookupPlayer(txt) ~= nil) or false)
-  elseif (not (nameBox.HasFocus and nameBox:HasFocus())) and UnitExists("target") and UnitIsPlayer("target") then
+  elseif (not (nameBox.HasFocus and nameBox:HasFocus())) and PublicPlayerTarget() then
     local tName = _G.KillOnSight_Util:UnitPlayerName("target")
     if tName and tName ~= "" then
       exists = ((DB.HasPlayer and DB:HasPlayer(tName)) or (DB.LookupPlayer and DB:LookupPlayer(tName) ~= nil) or false)
@@ -1164,8 +1174,12 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   addBtn:SetScript("OnClick", function()
     local name = (nameBox:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
   local classFile
-  local targetName = (UnitExists("target") and UnitIsPlayer("target")) and (_G.KillOnSight_Util:UnitPlayerName("target")) or nil
-  local targetClass = (targetName and select(2, UnitClass("target"))) or nil
+  local targetName = (PublicPlayerTarget()) and (_G.KillOnSight_Util:UnitPlayerName("target")) or nil
+  local targetClass
+  if targetName then
+    local _, token = Util:ReadPublic(UnitClass, "target")
+    targetClass = _NormalizeClass(token)
+  end
 
   -- If we are targeting the same player we're adding (or name is blank), prefer the target's class.
   if targetName and targetClass then
@@ -1186,7 +1200,7 @@ local pPlayers = CreateFrame("Frame", nil, frame)
   end
     if name == "" then
       -- If nothing typed, add current target (player only)
-      if UnitExists("target") and UnitIsPlayer("target") then
+      if PublicPlayerTarget() then
         local tName = _G.KillOnSight_Util:UnitPlayerName("target")
         if tName and tName ~= "" then
           name = tName
@@ -1268,7 +1282,8 @@ local pPlayers = CreateFrame("Frame", nil, frame)
     if name == "" and _G.KillOnSight_Util:ReadPublic(UnitExists,"target")==true and _G.KillOnSight_Util:ReadPublic(UnitIsPlayer,"target")==true and _G.KillOnSight_Util:ReadPublic(UnitIsEnemy,"player","target")==true then
       local util = _G.KillOnSight_Util
       name = (util and util.UnitPlayerName and util:UnitPlayerName("target")) or ""
-      class = select(2, UnitClass("target"))
+      local _, token = Util:ReadPublic(UnitClass, "target")
+      class = _NormalizeClass(token)
     end
     if name == "" then return end
     DB:AddHonor(name, class)
@@ -2262,6 +2277,9 @@ local factionLabel = "-"
   cNearby:SetScript("OnClick", function(self)
     local p = ActiveProfile()
     p.showNearbyFrame = self:GetChecked()
+    if KillOnSight_BattlegroundTest and KillOnSight_BattlegroundTest.RefreshVisibility then
+      KillOnSight_BattlegroundTest:RefreshVisibility()
+    end
     if KillOnSight_Nearby and KillOnSight_Nearby.SetShown then
       KillOnSight_Nearby:SetShown((ActiveProfile().showNearbyFrame ~= false))
     end
@@ -2282,6 +2300,7 @@ cNearbyLock:SetChecked(prof.nearbyFrameLocked == true)
 cNearbyLock:SetScript("OnClick", function(self)
   local p = ActiveProfile()
   p.nearbyFrameLocked = self:GetChecked()
+  if KillOnSight_BattlegroundTest then KillOnSight_BattlegroundTest:RefreshVisibility() end
   if KillOnSight_Nearby and KillOnSight_Nearby.ApplyLocked then
     KillOnSight_Nearby:ApplyLocked()
   end
@@ -2294,6 +2313,9 @@ cAutoHide:SetChecked(prof.nearbyAutoHide ~= false)
 cAutoHide:SetScript("OnClick", function(self)
   local p = ActiveProfile()
   p.nearbyAutoHide = self:GetChecked()
+    if KillOnSight_BattlegroundTest and KillOnSight_BattlegroundTest.RefreshVisibility then
+      KillOnSight_BattlegroundTest:RefreshVisibility()
+    end
   if KillOnSight_Nearby and KillOnSight_Nearby.Refresh then
     KillOnSight_Nearby:Refresh()
   end
@@ -2305,6 +2327,7 @@ cNearbyLastNames:SetChecked(prof.nearbyShowLastNames ~= false)
 cNearbyLastNames:SetScript("OnClick", function(self)
   local p = ActiveProfile()
   p.nearbyShowLastNames = self:GetChecked()
+  if KillOnSight_BattlegroundTest then KillOnSight_BattlegroundTest:RefreshVisibility() end
   if KillOnSight_Nearby and KillOnSight_Nearby.Refresh then
     KillOnSight_Nearby:Refresh()
     -- The row labels have now changed. Re-measure and apply the corresponding
@@ -2405,6 +2428,7 @@ sNearbyBG:SetScript("OnValueChanged", function(self, val)
   local p = ActiveProfile()
   p.nearbyFrame = p.nearbyFrame or {}
   p.nearbyFrame.bgAlpha = val
+  if KillOnSight_BattlegroundTest then KillOnSight_BattlegroundTest:RefreshVisibility() end
 	  -- Keep legacy key in sync for older code paths, but do NOT use frame alpha for this.
 	  p.nearbyAlpha = val
 
@@ -2453,6 +2477,7 @@ UIDropDownMenu_SetText(ddNearbyFont, ddNearbyFont.selected)
 ddNearbyFont.onChanged = function(v)
   local p = ActiveProfile()
   p.nearbyNameFont = v or "Default"
+  if KillOnSight_BattlegroundTest then KillOnSight_BattlegroundTest:RefreshVisibility() end
   if KillOnSight_Nearby and KillOnSight_Nearby.ApplyNameFont then
     KillOnSight_Nearby:ApplyNameFont()
   end
@@ -2462,6 +2487,7 @@ hooksecurefunc("UIDropDownMenu_SetText", function(dd, txt)
   if dd ~= ddNearbyFont then return end
   local p = ActiveProfile()
   p.nearbyNameFont = ddNearbyFont.selected or "Default"
+  if KillOnSight_BattlegroundTest then KillOnSight_BattlegroundTest:RefreshVisibility() end
   if KillOnSight_Nearby and KillOnSight_Nearby.ApplyNameFont then
     KillOnSight_Nearby:ApplyNameFont()
   end
@@ -2500,6 +2526,7 @@ sNearbyNameSize:SetScript("OnValueChanged", function(self, val)
   val = math.floor(val + 0.5)
   local p = ActiveProfile()
   p.nearbyNameFontSize = val
+  if KillOnSight_BattlegroundTest then KillOnSight_BattlegroundTest:RefreshVisibility() end
   sizeValue:SetText(tostring(val))
   _G[self:GetName().."Text"]:SetText("")
   if KillOnSight_Nearby and KillOnSight_Nearby.ApplyNameFont then
@@ -2545,6 +2572,7 @@ sNearbyMaxRows:SetScript("OnValueChanged", function(self, val)
   if val > 20 then val = 20 end
   local p = ActiveProfile()
   p.nearbyMaxVisibleRows = val
+  if KillOnSight_BattlegroundTest then KillOnSight_BattlegroundTest:RefreshVisibility() end
   maxRowsValue:SetText(tostring(val))
   _G[self:GetName().."Text"]:SetText("")
   if KillOnSight_Nearby and KillOnSight_Nearby.AutoFitHeight then
@@ -2731,7 +2759,7 @@ function GUI:RefreshAll()
     local data = DB:GetData()
     for key, e in pairs(data.honorPlayers or {}) do
       local stats = _StatsForKoS(data, e.name)
-      local class = _NormalizeClass(e.class) or (stats and _NormalizeClass(stats.classFile or stats.class))
+      local class = _NormalizeClass(e.class) or (stats and (_NormalizeClass(stats.classFile) or _NormalizeClass(stats.class)))
       out[#out+1] = {_key=key, _class=class, _nameRaw=e.name, _listKind="honor", _reason=e.reason, note="", name=_ColorizeName(e.name, class), type=L.UI_HONOURED, lastSeen=FormatTime(e.lastSeenAt), addedAt=e.addedAt, addedOrder=e.addedOrder}
     end
     SortNewestEntries(out)
@@ -2760,6 +2788,7 @@ end
 -- Do not build historical Stats rows while the window or Stats tab is hidden.
 -- ShowTab/Show already refresh against the current Bounty index when reopened.
 function GUI:RefreshBountyTags()
+  if KillOnSight_BattlegroundTest then KillOnSight_BattlegroundTest:RefreshTracked() end
   if frame and frame:IsShown() and frame.activeTab == 4 then
     self:RefreshAll()
   end

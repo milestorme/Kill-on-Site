@@ -179,7 +179,7 @@ L.UI_IMPORTSPY_RESULT = "Importação do Spy concluída: %d adicionadas, %d já 
 L.UI_NOTES = "Notas"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "O modo Próximos é limitado porque as Placas de Nome inimigas estão DESLIGADAS. Ative as Placas de Nome inimigas (Interface > Nomes) para detecção completa. Você pode alternar com a tecla V."
-L.NEARBY_DISABLED_INSTANCE = "Nearby está desativado em campos de batalha e arenas."
+L.NEARBY_DISABLED_INSTANCE = "A proximidade normal está desativada em campos de batalha e arenas. O modo leve está disponível em campos de batalha."
 L.TT_SPEC_LOADING = "Inspecionando…"
 
 -- Profiles (options presets)
@@ -230,3 +230,23 @@ L.UI_PROFILE_ERR_EXISTS = 'Já existe um perfil com esse nome.'
 L.UI_PROFILE_ERR_INVALID = 'Este nome não pode ser usado.'
 L.UI_REMOVE_GUILD_KOS = 'Remover guilda da lista KoS'
 L.UI_NEARBY_LAST_NAMES = "Mostrar sobrenomes no Nearby"
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "Próximos no CB"
+L.BG_EMPTY = "Nenhum inimigo identificado"
+L.BG_MATCH = "%s — inimigo rastreado: %s"
+L.BG_ACTIVE = "Modo leve de proximidade no campo de batalha ativo."
+L.BG_LEFT = "Saiu do campo de batalha. %d identificações, %d alertas."
+L.BG_OFF = "Desativado até /kosbg on ou recarregar."
+L.BG_ON = "Ativado."
+L.BG_COMMANDS = "Comandos: report, on, off, target, debug on/off."
+
+-- Legacy command messages
+L.PRUNE_LABEL = "Limpeza de estatísticas"
+L.PRUNE_ON = "Ativado"
+L.PRUNE_OFF = "Desativado"
+L.PRUNE_REMOVED = "Entradas removidas: %d"
+L.SPY_IMPORT_LABEL = "Importar do Spy"
+L.SPY_IMPORT_UNAVAILABLE = "Importação do Spy indisponível."
+L.SPY_IMPORT_TIP = "Você pode desativar o Spy após importar se precisar apenas do KillOnSight."
+L.CMD_USAGE_LABEL = "Uso"

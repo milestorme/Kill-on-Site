@@ -179,7 +179,7 @@ L.UI_IMPORTSPY_RESULT = "Spy-Import abgeschlossen: %d hinzugefügt, %d bereits v
 L.UI_NOTES = "Notizen"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "In der Nähe ist eingeschränkt, weil gegnerische Namensplaketten AUS sind. Aktiviere gegnerische Namensplaketten (Interface > Namen) für volle Erkennung. Umschalten mit der Taste V."
-L.NEARBY_DISABLED_INSTANCE = "Nearby ist in Schlachtfeldern und Arenen deaktiviert."
+L.NEARBY_DISABLED_INSTANCE = "Die normale Näheerkennung ist in Schlachtfeldern und Arenen deaktiviert. Die vereinfachte Erkennung ist in Schlachtfeldern verfügbar."
 L.TT_SPEC_LOADING = "Untersuche…"
 
 -- Profiles (options presets)
@@ -230,3 +230,23 @@ L.UI_PROFILE_ERR_EXISTS = 'Ein Profil mit diesem Namen existiert bereits.'
 L.UI_PROFILE_ERR_INVALID = 'Dieser Name kann nicht verwendet werden.'
 L.UI_REMOVE_GUILD_KOS = 'Gilde aus KoS entfernen'
 L.UI_NEARBY_LAST_NAMES = "Nachnamen in Nearby anzeigen"
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "Schlachtfeld-Nähe"
+L.BG_EMPTY = "Keine identifizierten Gegner"
+L.BG_MATCH = "%s — verfolgter Gegner: %s"
+L.BG_ACTIVE = "Schlachtfeld-Nähe aktiv."
+L.BG_LEFT = "Schlachtfeld verlassen. %d Gegner erkannt, %d Warnungen."
+L.BG_OFF = "Deaktiviert bis /kosbg on oder Neuladen."
+L.BG_ON = "Aktiviert."
+L.BG_COMMANDS = "Befehle: report, on, off, target, debug on/off."
+
+-- Legacy command messages
+L.PRUNE_LABEL = "Statistikbereinigung"
+L.PRUNE_ON = "Aktiviert"
+L.PRUNE_OFF = "Deaktiviert"
+L.PRUNE_REMOVED = "Entfernte Einträge: %d"
+L.SPY_IMPORT_LABEL = "Aus Spy importieren"
+L.SPY_IMPORT_UNAVAILABLE = "Spy-Import nicht verfügbar."
+L.SPY_IMPORT_TIP = "Nach dem Import kann Spy deaktiviert werden, wenn nur KillOnSight benötigt wird."
+L.CMD_USAGE_LABEL = "Verwendung"

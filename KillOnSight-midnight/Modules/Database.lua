@@ -9,11 +9,13 @@ KillOnSightDB = KillOnSightDB or {}
 -- migrations remain active and must preserve their source records.
 
 local DB = {}
+local Util = KillOnSight_Util
 
 -- Normalize class input to classFile token (e.g. "ROGUE")
 local _locToClassFile
 local function _NormalizeClassForDB(classIn)
-  if not classIn or classIn == "" then return nil end
+  classIn = Util:PublicClass(classIn)
+  if not classIn then return nil end
   if RAID_CLASS_COLORS and RAID_CLASS_COLORS[classIn] then
     return classIn
   end
@@ -587,7 +589,7 @@ end
 local function MakePlayerEntry(name, listType, reason, addedBy, existing, class)
   return {
     name = name,
-    class = class or (existing and existing.class) or nil,
+    class = Util:PublicClass(class) or (existing and Util:PublicClass(existing.class)) or nil,
     type = listType or L.KOS,
     reason = norm(reason),
     addedBy = addedBy or ((_G.KillOnSight_Util and _G.KillOnSight_Util:UnitPlayerName("player")) or (_G.KillOnSight_Util and _G.KillOnSight_Util:ReadPublic(UnitName,"player"))) or "Unknown",
@@ -632,7 +634,7 @@ function DB:AddHonor(name, class)
   if not name:find("-",1,true) then name=_G.KillOnSight_Identity:Qualify(name) or name end
   local key = CanonicalPlayerKey(name)
   if d.honorPlayers[key] then return false end
-  d.honorPlayers[key] = {name=name, class=class, addedAt=Now(), addedOrder=NextListOrder(d)}
+  d.honorPlayers[key] = {name=name, class=Util:PublicClass(class), addedAt=Now(), addedOrder=NextListOrder(d)}
   local N = _G.KillOnSight_Nearby
   if N and N.OnListChanged then N:OnListChanged("H", key) end
   return true
@@ -664,6 +666,7 @@ function DB:AddPlayer(name, listType, reason, addedBy, class)
   if N and N.OnListChanged then
     pcall(function() N:OnListChanged("P", key) end)
   end
+  if _G.KillOnSight_BattlegroundTest then pcall(_G.KillOnSight_BattlegroundTest.RefreshTracked, _G.KillOnSight_BattlegroundTest, key) end
   return true
 end
 
@@ -682,7 +685,8 @@ function DB:RemovePlayer(name)
     if N and N.OnListChanged then
       -- Notify Nearby of the exact removed identity.
       pcall(function() N:OnListChanged("P", key) end)
-      end
+    end
+    if _G.KillOnSight_BattlegroundTest then pcall(_G.KillOnSight_BattlegroundTest.RefreshTracked, _G.KillOnSight_BattlegroundTest, removedKey) end
     return true
   end
   return false
@@ -737,12 +741,13 @@ function DB:LookupGuild(guild)
 end
 
 function DB:SetPlayerClass(name, class)
+  class = Util:PublicClass(class)
   if not name or not class then return false end
   local key = CanonicalPlayerKey(name)
   local d = self:GetData()
   local e = d.players[key]
   if not e then return false end
-  if e.class == class then return false end
+  if Util:PublicClass(e.class) == class then return false end
   e.class = class
   e.modifiedAt = Now()
   return true
@@ -964,14 +969,16 @@ function DB:NoteEnemySeen(name, classFile, guild, guid, factionGroup)
   end
 
   -- If we weren't given class, try GUID lookup (works on many clients when GUID is resolvable).
-  if (not classFile or classFile == "") and guid and guid ~= "" and GetPlayerInfoByGUID then
-    local _, cls = _G.KillOnSight_Util:ReadPublic(GetPlayerInfoByGUID,guid)
-    classFile = cls
+  classFile = Util:PublicClass(classFile)
+  guid = Util:SafePublicGUID(guid)
+  if not classFile and guid and GetPlayerInfoByGUID then
+    local _, cls = Util:ReadPublic(GetPlayerInfoByGUID,guid)
+    classFile = Util:PublicClass(cls)
   end
 
   if classFile and classFile ~= "" then
     local cf = _NormalizeClassForDB(classFile) or classFile
-    if e.classFile ~= cf then
+    if Util:PublicClass(e.classFile) ~= cf then
       e.classFile = cf
       self:_BumpStatsRevision()
     end
@@ -1354,6 +1361,7 @@ function DB:SetActiveProfileName(name)
     DeepCopy(self.activeProfile, DEFAULTS.profile)
     self.activeProfile.nearbyMinimal = true
   end
+  if _G.KillOnSight_BattlegroundTest then pcall(_G.KillOnSight_BattlegroundTest.RefreshVisibility, _G.KillOnSight_BattlegroundTest) end
   return true
 end
 

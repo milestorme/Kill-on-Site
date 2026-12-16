@@ -181,7 +181,7 @@ L.UI_IMPORTSPY_RESULT = L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added,
 L.UI_NOTES = "Notes"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "Nearby is limited because Enemy Nameplates are OFF. Enable Enemy Nameplates (Interface > Names) for full detection. You can toggle them with the V key."
-L.NEARBY_DISABLED_INSTANCE = "Nearby is disabled in battlegrounds and arenas."
+L.NEARBY_DISABLED_INSTANCE = "Standard Nearby is disabled in battlegrounds and arenas. Nearby Lite is available in battlegrounds."
 L.TT_SPEC_LOADING = "Inspecting..."
 
 -- Profiles (options presets)
@@ -232,3 +232,23 @@ L.UI_TARGET_SOUND_RADAR = L.UI_TARGET_SOUND_RADAR or 'Radar Sweep'
 L.UI_TARGET_SOUND_SIREN = L.UI_TARGET_SOUND_SIREN or 'Warning Siren'
 L.UI_TARGET_SOUND_PULSE = L.UI_TARGET_SOUND_PULSE or 'Double Pulse'
 L.UI_TARGET_SOUND_CHIME = L.UI_TARGET_SOUND_CHIME or 'Alert Chime'
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "BG Nearby"
+L.BG_EMPTY = "No identified enemies"
+L.BG_MATCH = "%s — tracked enemy: %s"
+L.BG_ACTIVE = "Battleground Nearby Lite active."
+L.BG_LEFT = "Left battleground. %d enemy identifications, %d tracked alerts."
+L.BG_OFF = "Disabled until /kosbg on or reload."
+L.BG_ON = "Enabled."
+L.BG_COMMANDS = "Commands: report, on, off, target, debug on/off."
+
+-- Legacy command messages
+L.PRUNE_LABEL = "Stats pruning"
+L.PRUNE_ON = "Enabled"
+L.PRUNE_OFF = "Disabled"
+L.PRUNE_REMOVED = "Removed entries: %d"
+L.SPY_IMPORT_LABEL = "Import from Spy"
+L.SPY_IMPORT_UNAVAILABLE = "Spy import unavailable."
+L.SPY_IMPORT_TIP = "You can disable Spy after importing if you only need KillOnSight."
+L.CMD_USAGE_LABEL = "Usage"

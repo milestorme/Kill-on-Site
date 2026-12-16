@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.1.6 - Battleground Nearby Lite (Retail Midnight)
+
+### Added
+- Battleground Nearby Lite detects publicly identifiable enemy nameplates, including in combat, with KoS, Bounty and Revenge indicators and tracked-player alerts.
+- Match canonical Name-Realm identities to avoid confusing cross-realm players. Use public scoreboard class colours and static class icons, including late arrivals.
+- Automatic width and height, independent saved position, 30-second inactive retention and dimming, and existing Nearby visibility and auto-hide settings.
+
+### Improved
+- Localised battleground interface and alerts across all 16 included locales; updated the instance restriction message and legacy Stats pruning and Spy import messages.
+- Throttled repeated mouseover observations, cached row measurements and visual updates, reused render tables and separated scoreboard class updates from target classification.
+- Respect Nearby realm-suffix visibility, row limit, lock, font and background opacity; refresh visible tags when KoS entries change and respect Revenge proximity preferences.
+
+### Fixed
+- Reject secret class values when adding KoS or Honor entries and rendering cached class information.
+
+### Compatibility
+- Battleground kill logging, live portraits, secure targeting and automatic bounty completion remain disabled. Optional read-only kill diagnostics are off by default.
+- Existing Retail SavedVariables and bounty sync protocol are retained. Ported from Forever 4.1.6; live Midnight testing is still required.
+
 ## 4.1.5 - Kill Tracking and Sync Reliability (Retail Midnight)
 
 ### Fixed

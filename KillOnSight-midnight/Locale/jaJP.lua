@@ -162,7 +162,7 @@ L.UI_IMPORTSPY_RESULT = "Spy のインポート完了：%d 件追加、%d 件は
 L.UI_NOTES = "メモ"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "近くの検知は敵のネームプレートがOFFのため制限されています。完全な検知には敵ネームプレート（インターフェース > 名前）を有効にしてください。Vキーで切り替えできます。"
-L.NEARBY_DISABLED_INSTANCE = "戦場とアリーナではNearbyは無効です。"
+L.NEARBY_DISABLED_INSTANCE = "戦場と闘技場では通常の周辺検出は無効です。戦場では簡易モードを利用できます。"
 L.TT_SPEC_LOADING = "調査中…"
 
 -- Profiles (options presets)
@@ -213,3 +213,23 @@ L.UI_PROFILE_ERR_EXISTS = '同じ名前のプロフィールが既に存在し�
 L.UI_PROFILE_ERR_INVALID = 'この名前は使用できません。'
 L.UI_REMOVE_GUILD_KOS = 'KoSリストからギルドを削除'
 L.UI_NEARBY_LAST_NAMES = "Nearbyに姓を表示"
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "戦場の周辺敵"
+L.BG_EMPTY = "識別された敵なし"
+L.BG_MATCH = "%s — 追跡対象の敵：%s"
+L.BG_ACTIVE = "戦場の簡易周辺検出が有効になりました。"
+L.BG_LEFT = "戦場を退出しました。敵の識別 %d 件、追跡警告 %d 件。"
+L.BG_OFF = "/kosbg on または再読み込みまで無効。"
+L.BG_ON = "有効になりました。"
+L.BG_COMMANDS = "コマンド：report, on, off, target, debug on/off。"
+
+-- Legacy command messages
+L.PRUNE_LABEL = "統計の整理"
+L.PRUNE_ON = "有効"
+L.PRUNE_OFF = "無効"
+L.PRUNE_REMOVED = "削除された項目：%d"
+L.SPY_IMPORT_LABEL = "Spyからインポート"
+L.SPY_IMPORT_UNAVAILABLE = "Spyのインポートは利用できません。"
+L.SPY_IMPORT_TIP = "KillOnSightのみ必要な場合は、インポート後にSpyを無効にできます。"
+L.CMD_USAGE_LABEL = "使い方"

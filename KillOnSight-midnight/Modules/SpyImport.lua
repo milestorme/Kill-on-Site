@@ -74,7 +74,7 @@ function Import:Run()
     Print(L.UI_IMPORTSPY_NONE or "Spy import complete - no new KoS entries found.")
   else
     Print(string.format((L.UI_IMPORTSPY_RESULT or "Spy import complete: %d added, %d already existed."), imported, skipped))
-    Print("Tip: You can disable Spy after importing if you only need KillOnSight.")
+    Print(L.SPY_IMPORT_TIP)
   end
 
   -- Refresh the KoS list UI instantly, if it's loaded.

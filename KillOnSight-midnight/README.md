@@ -1,6 +1,6 @@
 # KillOnSight (KoS) — Retail Midnight
 
-**Version 4.1.5 | Retail Midnight (Interface 120107) — release**
+**Version 4.1.6 | Retail Midnight (Interface 120107) — release**
 
 ### Author: Milestorme
 
@@ -8,12 +8,28 @@
 
 Kill on Sight is a PvP awareness addon for Retail Midnight. It records hostile players you encounter, highlights players and guilds you choose to track, and provides a nearby list and configurable alerts.
 
+## New in 4.1.6 — Battleground Nearby Lite
+
+- Detects publicly identifiable enemies via nameplates, using full Name-Realm identities, scoreboard class colours and static icons (including late arrivals), KoS/Bounty/Revenge indicators and tracked-player alerts.
+- Retains inactive enemies for 30 seconds with dimming, automatically resizes, and saves its position independently per profile. Shares Nearby visibility, realm-suffix display, row limit, lock, font, background transparency and auto-hide settings.
+- Throttled mouseover processing, cached row rendering, temporary scoreboard class cache and 16-locale support.
+- No battleground kill logging, live portraits, secure targeting or automatic bounty claims. `/kosbg off` disables Nearby Lite for the session.
+- Optional kill attribution diagnostic: `/kosbgkill on` before entering, `/kosbgkill` after playing. Off by default; no claims or writes.
+- Ported from Forever 4.1.6; live Midnight testing is still required.
+
 ## New in 4.1.5 — kill tracking and sync reliability
 
 - Tightened kill and death attribution using the exact player GUID from combat and death evidence.
 - Avoids assigning an ambiguous death to a recent mouseover; unconfirmed deaths remain unassigned.
 - Prevents duplicate kill credit, expires stale engagement observations, and retries failed guild bounty updates with a bounded queue.
 - Existing saved data and bounty communication format are retained.
+
+## New in 4.1.4 — Performance and synchronisation optimisation
+
+- Bounded incoming guild sync processing, batched historical rebuilds and debounced guild roster refreshes to reduce CPU spikes.
+- Bulk incoming work pauses during combat and restricted instances; cached replay, duplicate handling, UI updates and Revenge lookups are more efficient.
+- Optional performance diagnostics: `/kos perf on` to enable, `/kos perf` to view, `/kos perf reset` to clear and `/kos perf off` to disable. Disabled by default.
+- Existing bounty history, SavedVariables, guild communication protocol and features are retained. See `Tools/PERFORMANCE-TEST.md` for validation and known limits.
 
 ## New in 4.1.3 — KoS bounty placement and localisation
 
@@ -50,6 +66,7 @@ Kill on Sight is a PvP awareness addon for Retail Midnight. It records hostile p
 - **Guild KoS:** Track hostile guilds and identify their members in Nearby. Guilds can be added from a player's Nearby context menu or through the Guilds tab.
 - **Honor list:** Keep a separate list of respected players. Honor entries are tagged in Nearby and Stats and use a green target-portrait marker; Honor status does not trigger a KoS alert.
 - **Nearby window:** Lists detected hostile players, shows full Name-Realm identities, class information when known, KoS/Guild/Honor tags, and hidden-state indicators. Entries are ordered by priority and recent activity. Scroll to browse additional players; click a row to target and right-click for player, guild, Honor, and announcement actions.
+- **Battleground Nearby Lite:** A separate read-only window for identifiable enemy players in battlegrounds, with cached class icons, tracked-target alerts and shared appearance settings. Normal combat tracking and secure targeting stay disabled in battlegrounds.
 - **Nearby customization:** Configure visibility, independent nearby-detection sound, lock state, auto-hide, scale, background transparency, name font and size, and maximum visible rows. The window can be moved when unlocked.
 - **Alerts and sound:** Configure KoS/Guild sound, nearby-detection sound, enemy-targeting alerts, screen flash, and alert volume. Choose and preview a dedicated targeting sound. Alert sounds can be muted by setting volume to zero.
 - **Stealth/hidden detection:** Detect supported stealth, Vanish, Prowl, and Shadowmeld states, display the state in Nearby, and provide a separate banner and sound alert when enabled.
@@ -146,4 +163,4 @@ Commands: `/kos bounty`, `/kos bounty sync`, `/kos bounty status`, `/kos bounty 
 - The inherited development regression suite passed 131 isolated guild assertions in every supported locale (2,096 runs), Lua syntax checks and mocked UI, notification and combat safety regressions. These were source-build tests, not live Midnight multiplayer or taint-engine tests. Native-language fitting and real guild recovery still need live verification.
 - See `LOCALISATION-AUDIT.md`, `PERFORMANCE-AUDIT.md`, `COMBAT-SAFETY-AUDIT.md` and `FINAL-REGRESSION-AUDIT.md` for the development audit records, synthetic benchmarks and validation scope.
 
-See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.5 release notes and previous releases.
+See [CHANGELOG.md](CHANGELOG.md) for the full 4.1.6 release notes and previous releases.

@@ -179,7 +179,7 @@ L.UI_IMPORTSPY_RESULT = "Spy 가져오기 완료: %d개 추가, %d개 기존 항
 L.UI_NOTES = "메모"
 
 L.RETAIL_NEARBY_LIMITED_NAMEPLATES_OFF = "근처 감지는 적 이름표가 꺼져 있어 제한됩니다. 전체 감지를 위해 적 이름표(인터페이스 > 이름)를 켜세요. V 키로 토글할 수 있습니다."
-L.NEARBY_DISABLED_INSTANCE = "전장과 투기장에서는 Nearby가 비활성화됩니다."
+L.NEARBY_DISABLED_INSTANCE = "전장과 투기장에서는 일반 주변 감지가 비활성화됩니다. 전장에서는 간편 모드를 사용할 수 있습니다."
 L.TT_SPEC_LOADING = "살펴보는 중…"
 
 -- Profiles (options presets)
@@ -230,3 +230,23 @@ L.UI_PROFILE_ERR_EXISTS = '같은 이름의 프로필이 이미 있습니다.'
 L.UI_PROFILE_ERR_INVALID = '이 이름은 사용할 수 없습니다.'
 L.UI_REMOVE_GUILD_KOS = 'KoS 목록에서 길드 제거'
 L.UI_NEARBY_LAST_NAMES = "Nearby에 성 표시"
+
+-- Battleground Nearby Lite
+L.BG_TITLE = "전장 주변 적"
+L.BG_EMPTY = "식별된 적 없음"
+L.BG_MATCH = "%s — 추적 중인 적: %s"
+L.BG_ACTIVE = "전장 간편 주변 감지 활성화."
+L.BG_LEFT = "전장 퇴장. 적 식별 %d회, 추적 경고 %d회."
+L.BG_OFF = "/kosbg on 또는 재접속 전까지 비활성화."
+L.BG_ON = "활성화됨."
+L.BG_COMMANDS = "명령어: report, on, off, target, debug on/off."
+
+-- Legacy command messages
+L.PRUNE_LABEL = "통계 정리"
+L.PRUNE_ON = "활성화"
+L.PRUNE_OFF = "비활성화"
+L.PRUNE_REMOVED = "삭제된 항목: %d"
+L.SPY_IMPORT_LABEL = "Spy에서 가져오기"
+L.SPY_IMPORT_UNAVAILABLE = "Spy 가져오기를 사용할 수 없습니다."
+L.SPY_IMPORT_TIP = "KillOnSight만 필요하면 가져온 후 Spy를 비활성화할 수 있습니다."
+L.CMD_USAGE_LABEL = "사용법"
